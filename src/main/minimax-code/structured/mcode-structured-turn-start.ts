@@ -127,7 +127,9 @@ export async function dispatchMcodeMessage(
             if (!session.translator.isActive) {
               return
             }
-            const events = session.translator.projectFrame(event, Date.now())
+            const at = Date.now()
+            session.subagents.observeFrame(event, at)
+            const events = session.translator.projectFrame(event, at)
             if (events.length > 0) {
               session.lane.apply(events)
             }
