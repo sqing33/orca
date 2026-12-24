@@ -23,6 +23,8 @@ export function createMinimaxCodeAdapter(
       mcodeLaunchPart()
     ),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
+    onChildWorkEvidence: (sessionId, evidence, producer) =>
+      context.host()?.publishChildWorkEvidence(sessionId, evidence, producer),
     logger: deps.logger,
     onLifecycle: (event) => {
       if (event.type === 'options-reported' || (event.type === 'ended' && 'cause' in event)) {

@@ -111,7 +111,10 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
       const generation = randomUUID()
       const sessionDeps: McodeSessionDeps = {
         logger: this.deps.logger,
-        onLifecycle: this.deps.onLifecycle
+        onLifecycle: this.deps.onLifecycle,
+        ...(this.deps.onChildWorkEvidence
+          ? { onChildWorkEvidence: this.deps.onChildWorkEvidence }
+          : {})
       }
       session = new McodeSession(input, generation, launch, connection, sessionDeps)
       exitRef.handler = (error, info) => session?.handleExit(error, info)
@@ -197,6 +200,21 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
   }
 
   supportsTurnInterrupt = (sessionId: string): boolean => this.sessions.has(sessionId)
+
+  backgroundTaskStops: NonNullable<StructuredAgentSessionAdapter['backgroundTaskStops']> = (
+    sessionId
+  ) =>
+    this.sessions.has(sessionId) ? { supportsTaskStop: true, supportsStopAll: false } : undefined
+
+  stopBackgroundTasks: NonNullable<StructuredAgentSessionAdapter['stopBackgroundTasks']> = async (
+    input
+  ) => {
+    const session = this.sessions.get(input.sessionId)
+    if (!session || session.input.fence !== input.fence) {
+      return { cancelled: false }
+    }
+    return session.subagents.stop(input.taskIds, input.acknowledge)
+  }
   awaitStoppedRequestEnd: NonNullable<StructuredAgentSessionAdapter['awaitStoppedRequestEnd']> = (
     id,
     at

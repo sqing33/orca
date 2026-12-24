@@ -1,4 +1,6 @@
-// Scripted `mcode app-server --stdio` stand-in for transport and adapter tests.
+/**
+ * Scripted `mcode app-server --stdio` stand-in for transport and adapter tests.
+ */
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import readline from 'node:readline'
@@ -21,6 +23,8 @@ let permissionSeq = 0
 let permissionsResolved = false
 let activeStream = null
 let nextRpcId = 0
+let childSeq = 0
+const children = new Map()
 
 function log(entry) {
   if (logFile) {
@@ -162,6 +166,11 @@ function messageStream(frame, sessionId, body) {
       })
       return
     }
+    if (content.includes('SPAWN')) {
+      spawnSubagent(emit, sessionId, turnId, content)
+      done('finished')
+      return
+    }
     const needsPermission = scenario === 'permission' && !permissionsResolved
     if (needsPermission) {
       const permissionId = `perm_${++permissionSeq}`
@@ -247,6 +256,142 @@ function messageStream(frame, sessionId, body) {
 
 const pendingPermissions = []
 
+function spawnSubagent(emit, parentSessionId, parentTurnId, content) {
+  const childId = `mvs_child_${++childSeq}`
+  const taskId = `bg_fake_${childSeq}`
+  const subTurnId = `turn_task_bg_${taskId}`
+  const description = /SPAWN:(.*)$/u.exec(content)?.[1]?.trim() || 'Fake subagent task'
+  children.set(childId, {
+    parentSessionId,
+    taskId,
+    subTurnId,
+    description,
+    polls: 0,
+    stopped: false,
+    finished: false,
+    calls: 0
+  })
+  emit({
+    type: 2,
+    agent_message: {
+      msg_id: 'msg-assistant-spawn',
+      turn_id: parentTurnId,
+      role: 'assistant',
+      msg_type: 2,
+      msg_content: 'Dispatching a subagent.',
+      tool_calls: [
+        {
+          tool_name: 'task',
+          tool_call_id: `call_task_${childSeq}`,
+          tool_call_status: 2,
+          tool_call_args: JSON.stringify({
+            description,
+            agent_name: 'explore',
+            model: 'custom_provider:nas/deepseek-v4.1-flash',
+            effort: 'high',
+            prompt: 'Inspect the workspace.'
+          }),
+          tool_call_result_data: JSON.stringify({
+            content: [
+              {
+                type: 'text',
+                text: `<task_background task_id="${taskId}" session_id="${childId}" active_child_tasks="1" child_task_limit="15">\nStarted background task ${taskId}.\n</task_background>`
+              }
+            ],
+            details: {
+              agent_name: 'explore',
+              agent_display_name: 'Explore',
+              status: 'started',
+              task_id: taskId,
+              sub_session_id: childId,
+              sub_turn_id: subTurnId,
+              active_child_tasks: 1,
+              child_task_limit: 15
+            }
+          })
+        }
+      ]
+    }
+  })
+  emit({
+    type: 2,
+    agent_message: {
+      msg_id: `subagent-execution:${childId}:${subTurnId}:started`,
+      msg_type: 3,
+      msg_content: JSON.stringify({
+        eventType: 'subagent.execution',
+        parent_session_id: parentSessionId,
+        child_session_id: childId,
+        turn_id: subTurnId,
+        status: 'started',
+        agent_name: 'explore',
+        agent_display_name: 'Explore',
+        sub_model: 'custom_provider:nas/deepseek-v4.1-flash',
+        parent_model: 'custom_provider:nas-mmx/MiniMax-M4'
+      })
+    }
+  })
+}
+
+function childMessages(childId) {
+  const child = children.get(childId)
+  if (!child) {
+    return undefined
+  }
+  child.polls += 1
+  const messages = [
+    {
+      msg_id: 'msg-user-child-1',
+      role: 'user',
+      msg_type: 1,
+      msg_content: child.description
+    },
+    {
+      msg_id: 'msg-child-1',
+      role: 'assistant',
+      msg_type: 2,
+      thinking_content: 'Looking around the workspace.',
+      msg_content: 'Inspecting files.',
+      finish_reason: 'toolUse',
+      tool_calls: [
+        {
+          tool_name: 'bash',
+          tool_call_id: 'child_call_1',
+          tool_call_status: child.finished || child.stopped ? 2 : 1,
+          tool_call_args: JSON.stringify({ command: 'ls -la' }),
+          tool_call_result_data:
+            child.finished || child.stopped
+              ? JSON.stringify({ content: [{ type: 'text', text: 'README.md\n' }] })
+              : undefined
+        }
+      ],
+      usage: { total_tokens: 1200, context_window: 1000000, input_tokens: 1000, output_tokens: 200 }
+    }
+  ]
+  if (!child.finished && !child.stopped && child.polls >= 2) {
+    child.finished = true
+  }
+  if (child.finished || child.stopped) {
+    messages.push({
+      msg_id: 'msg-child-2',
+      role: 'assistant',
+      msg_type: 2,
+      msg_content: child.stopped ? 'Stopped.' : 'Done: workspace looks healthy.',
+      finish_reason: 'stop',
+      usage: { total_tokens: 2400, context_window: 1000000, input_tokens: 2100, output_tokens: 300 }
+    })
+  }
+  return messages
+}
+
+function childStatusType(childId) {
+  const child = children.get(childId)
+  if (!child) {
+    return undefined
+  }
+  return child.stopped ? 3 : child.finished ? 0 : 1
+}
+
 function resumePermissionStream() {
   const stream = activeStream
   if (!stream) {
@@ -322,17 +467,61 @@ function handleFrame(frame) {
   }
   if (method === 'GET' && /^\/session\/[^/]+$/.test(path)) {
     const sessionId = decodeURIComponent(path.split('/')[2])
+    if (children.has(sessionId)) {
+      return respondJson(frame, {
+        session: {
+          session_id: sessionId,
+          agent_name: 'explore',
+          status: { status_type: childStatusType(sessionId) },
+          parent_session_id: children.get(sessionId).parentSessionId
+        }
+      })
+    }
     if (!sessions.has(sessionId)) {
       return respondJson(frame, { error: 'not found' }, 404)
     }
     return respondJson(frame, sessionRow(sessionId, sessions.get(sessionId).workspace))
+  }
+  if (method === 'GET' && /^\/session\/[^/]+\/message(\?.*)?$/.test(path)) {
+    const clean = path.split('?')[0]
+    const sessionId = decodeURIComponent(clean.split('/')[2])
+    const messages = childMessages(sessionId)
+    if (!messages) {
+      return respondJson(frame, { error: 'not found' }, 404)
+    }
+    return respondJson(frame, { messages, has_more: false })
+  }
+  if (method === 'POST' && /^\/session\/[^/]+\/background-tasks\/[^/]+\/stop$/.test(path)) {
+    const parts = path.split('/')
+    const sessionId = decodeURIComponent(parts[2])
+    const taskId = decodeURIComponent(parts[5])
+    const entry = [...children.entries()].find(
+      ([, child]) => child.parentSessionId === sessionId && child.taskId === taskId
+    )
+    if (!entry) {
+      return respondJson(frame, { error: 'not found' }, 404)
+    }
+    entry[1].stopped = true
+    return respondJson(frame, {
+      task: {
+        task_id: taskId,
+        owner_session_id: sessionId,
+        display_name: entry[1].description,
+        status: 'canceled'
+      }
+    })
   }
   if (method === 'POST' && /^\/session\/[^/]+\/message$/.test(path)) {
     const sessionId = decodeURIComponent(path.split('/')[2])
     return messageStream(frame, sessionId, parsedBody)
   }
   if (method === 'POST' && /^\/session\/[^/]+\/abort$/.test(path)) {
-    if (activeStream) {
+    const aborted = decodeURIComponent(path.split('/')[2])
+    const child = children.get(aborted)
+    if (child) {
+      child.stopped = true
+    }
+    if (activeStream && activeStream.sessionId === aborted) {
       activeStream.done('aborted')
     }
     return respondJson(frame, { success: true })
