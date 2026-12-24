@@ -2672,6 +2672,7 @@
         "cliCommand": "<cmd>{{name}}</cmd> CLI on your PATH",
         "service": "<cmd>orca serve</cmd> server",
         "hookScripts": "Hook scripts",
+        "instructionFiles": "Orca instructions in workspace files",
         "terminalDaemon": "Terminal background process"
       },
       "retry": "Retry",
@@ -2701,6 +2702,7 @@
         "service": "the <cmd>orca serve</cmd> server",
         "terminalDaemon": "the terminal background process",
         "hookScripts": "hook scripts",
+        "instructionFiles": "Orca instructions in workspace files",
         "nothing": "Nothing outside the app to remove.",
         "loading": "Checking what Orca installed…",
         "done": "Removed. Delete the app to finish.",
@@ -2732,6 +2734,7 @@
         "macServiceReleaseFailed": "Could not release the macOS terminal service.",
         "stillInstalledUnits": "Still installed: {{units}}",
         "stillUsedByAgents": "Still used by {{names}}.",
+        "instructionFilesLeft": "{{count}} instruction file(s) could not be cleaned.",
         "unverifiedDaemon": "Orca could not verify the process ID. Stop the terminal background process manually."
       },
       "planChanged": "The uninstall plan changed. Review it and confirm again."
@@ -26101,6 +26104,12 @@
         "inlineVisualsTitle": "Inline visuals",
         "inlineVisualsCopy": "Let agents include charts, diagrams and mockups in new chats.",
         "inlineVisualsToggleLabel": "Toggle inline visuals",
+        "globalInstructionsTitle": "Global instructions for agents",
+        "globalInstructionsCopy": "Added after each agent’s own instructions in new chats. Project files are untouched.",
+        "globalInstructionsSave": "Save",
+        "globalInstructionsSearchPrompt": "prompt",
+        "globalInstructionsSearchRules": "rules",
+        "globalInstructionsSearchAgentsMd": "AGENTS.md",
         "followUpBehaviorShortcutCopy": "Hold messages and images until the turn ends. {{shortcut}} reverses this for one message. With an empty box, it sends the first queued message now.",
         "sendShortcutTitle": "Send messages with",
         "sendShortcutCopy": "Choose {{shortcut}} or {{shiftShortcut}} to add new lines with Enter.",

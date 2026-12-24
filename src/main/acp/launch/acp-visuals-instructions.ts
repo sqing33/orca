@@ -153,6 +153,9 @@ export async function acpInstructionsWithVisuals(
         ...input,
         text: input.text ? `${input.text}\n\n${section}` : section
       })
+      if (!launch) {
+        throw new Error(`${spec.agent} cannot take visuals through its standing instructions`)
+      }
       const aroundSessionOpen =
         !input.text && launch?.aroundSessionOpen
           ? optionalAroundSessionOpen(

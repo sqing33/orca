@@ -21,6 +21,7 @@ import {
   nativeChatScrollsToLatestOnSend
 } from '../../../../../shared/native-chat/settings/native-chat-appearance-settings'
 import { ChatPromptSuggestionsSetting } from './ChatPromptSuggestionsSetting'
+import { ChatGlobalInstructionsSetting } from './ChatGlobalInstructionsSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { NativeChatHostSwitchSetting } from './NativeChatHostSwitchSetting'
@@ -80,7 +81,8 @@ export function ChatBehaviorSetting({
     entries.composerDetails,
     entries.continueInTerminalButton,
     entries.promptSuggestions,
-    entries.shellEnvironment
+    entries.shellEnvironment,
+    entries.globalInstructions
   ]
   if (!forceVisible && !matchesSettingsSearch(query, rows)) {
     return null
@@ -383,6 +385,14 @@ export function ChatBehaviorSetting({
           updateSettings={updateSettings}
           hostScope={hostScope}
         />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.globalInstructions}
+        id={entries.globalInstructions.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <ChatGlobalInstructionsSetting settings={settings} hostScope={hostScope} />
       </SearchableSetting>
     </SettingsGroup>
   )

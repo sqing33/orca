@@ -25,6 +25,7 @@ export function structuredAgentSettingGates(
 ): Pick<
   StructuredAgentSessionRuntimeDeps,
   | 'resolveAgentFullAccess'
+  | 'resolveGlobalInstructions'
   | 'nativeChatClaudeArtifactTool'
   | 'nativeChatBackgroundCompaction'
   | 'piExtensionPolicy'
@@ -35,6 +36,7 @@ export function structuredAgentSettingGates(
   return {
     resolveAgentFullAccess: (agent) =>
       isTuiAgent(agent) && preModeChatGetsFullAccess(agent, getSettings(), process.platform),
+    resolveGlobalInstructions: () => getSettings().agentGlobalInstructions ?? null,
     nativeChatClaudeArtifactTool: () => getSettings().nativeChatClaudeArtifactTool === true,
     nativeChatBackgroundCompaction: () => getSettings().nativeChatBackgroundCompaction === true,
     piExtensionPolicy: () => {

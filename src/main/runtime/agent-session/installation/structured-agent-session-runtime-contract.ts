@@ -107,6 +107,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
     linkedSkills: string | null,
     eachStart: boolean
   ) => Promise<string | null>
+  /** See `StructuredAgentLaunchSources.resolveGlobalInstructions`. */
+  resolveGlobalInstructions?: () => string | null
   /** See `StructuredAgentLaunchSources.readOnlySession`. */
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
   /** See `StructuredAgentLaunchSources.prepareLaunch`. */
