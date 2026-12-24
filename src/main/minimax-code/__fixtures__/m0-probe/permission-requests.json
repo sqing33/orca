@@ -1,0 +1,16 @@
+{
+  "requests": [
+    {
+      "request_id": "perm_00000000000000000000000000000001",
+      "tool_name": "bash",
+      "rule_contents": ["[\"curl\",\"-sS\",\"https://example.com\"]"],
+      "tool_input": "{\"command\":\"curl -sS https://example.com\",\"description\":\"Fetch example.com with curl\"}",
+      "tool_description": "Fetch example.com with curl",
+      "reason": "Needs confirmation: bash subcommand decision for \"curl -sS https://example.com\". Needs confirmation: No matching permission rule for command: curl -sS https://example.com",
+      "session_id": "mvs_00000000000000000000000000000001",
+      "agent_name": "mavis",
+      "allow_always_supported": true,
+      "created_at": 1798107905497
+    }
+  ]
+}

@@ -69,15 +69,23 @@ from those probes (paths shortened to `/tmp/mcode-probe-data`, no credentials).
 - String `type: 'session_status'` with `session_status.type`: `finished`, `aborted`,
   `failed`, `error`. `query_collapse_view` and `message_action_deltas` are UI-only.
 
-## Permission gap
+## Permissions (verified on real mcode)
 
-The probe successfully set mode `default` and received `200 { mode: 'default' }`, but a
-`bash` `echo` call still ran to completion without appearing in `/permission/requests`
-(and the same happened in mode `auto`). A real pending permission request/reply was
-therefore not captured. The reply endpoint shape (`POST
-/agent/:agent/permission/:id/reply` with `{ reply: 0|1|2 }`) follows the app package schema
-and the ChillCode reference, and is covered by the fake app-server fixture tests; it needs
-one real interactive verification before claiming permission UI acceptance on real mcode.
+- `GET /permission/mode` returns `{ mode: 'auto' | 'default' | 'bypassPermissions' }`;
+  `PUT /permission/mode` accepts `default | auto | bypassPermissions`. Putting `default`
+  enforces ask mode even when the data directory's `config.yaml` has
+  `permissionMode: bypassPermissions`.
+- Safe bash commands can run without a prompt in `default` mode (`echo`, and `rm` is
+  rewritten to recoverable `mavis-trash`), so probing with them does not exercise the
+  approval path. A command with no allow rule and a cloud-gateway `confirm` verdict does:
+  `curl -sS https://example.com` appeared in `GET /permission/requests` as a `bash`
+  request for the session with `allow_always_supported: true` (see
+  `permission-requests.json`).
+- `POST /agent/:agent/permission/:id/reply` was verified against real mcode 0.7.4:
+  `{ reply: 0 }` (`allow_once`) cleared the pending request and executed the command;
+  `{ reply: 2 }` (`reject_once`/deny) cleared it and blocked the command without fetching.
+  `{ reply: 1 }` (`allow_always`) follows the app package schema and is covered by the
+  fake fixture; it was not separately exercised on real mcode during this probe.
 
 ## M2 bot MCP feasibility
 
