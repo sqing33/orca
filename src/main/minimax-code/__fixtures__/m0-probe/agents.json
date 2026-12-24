@@ -1,0 +1,40 @@
+{
+  "agents": [
+    {
+      "name": "mavis",
+      "display_name": "Mavis",
+      "agent_role": "orchestrator",
+      "agent_config_dir": "/tmp/mcode-probe-data",
+      "created_at": 1798102458488,
+      "updated_at": 1798102459079,
+      "creation_source": 3
+    },
+    {
+      "name": "explore",
+      "display_name": "Explore",
+      "agent_role": "explore",
+      "agent_config_dir": "/tmp/mcode-probe-data",
+      "created_at": 1798102458488,
+      "updated_at": 1798102459079,
+      "creation_source": 3
+    },
+    {
+      "name": "worker",
+      "display_name": "Worker",
+      "agent_role": "worker",
+      "agent_config_dir": "/tmp/mcode-probe-data",
+      "created_at": 1798102458488,
+      "updated_at": 1798102459079,
+      "creation_source": 3
+    },
+    {
+      "name": "verifier",
+      "display_name": "Verifier",
+      "agent_role": "verifier",
+      "agent_config_dir": "/tmp/mcode-probe-data",
+      "created_at": 1798102458488,
+      "updated_at": 1798102459079,
+      "creation_source": 3
+    }
+  ]
+}

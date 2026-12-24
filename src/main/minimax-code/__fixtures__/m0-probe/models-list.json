@@ -1,0 +1,119 @@
+{
+  "models": [
+    {
+      "provider_id": "minimax",
+      "model_id": "MiniMax-M4",
+      "display_name": "M4",
+      "selected": false,
+      "variant": "thinking",
+      "supported_variants": ["", "thinking"],
+      "context_limit": 400000,
+      "max_output_tokens": 128000,
+      "thinking_config": {
+        "mode": "forced_on"
+      },
+      "provider_name": "MiniMax",
+      "provider_source": "provider",
+      "provider_kind": "minimax-managed",
+      "model_config_id": "minimax/MiniMax-M4",
+      "modalities": {
+        "input": ["text", "image", "video"],
+        "output": ["text"]
+      },
+      "effort_options": ["low", "medium", "high", "xhigh", "max", "default"],
+      "enabled": true,
+      "context_window_options": [400000, 1000000],
+      "default_effort": "default",
+      "context_window_option_hints": {
+        "1000000": "higher_usage"
+      },
+      "default_context_limit": 400000
+    },
+    {
+      "provider_id": "minimax",
+      "model_id": "DeepSeek-Flash",
+      "display_name": "DeepSeek-Flash-1214",
+      "selected": false,
+      "variant": "thinking",
+      "supported_variants": ["", "thinking"],
+      "context_limit": 400000,
+      "max_output_tokens": 128000,
+      "thinking_config": {
+        "mode": "forced_on"
+      },
+      "provider_name": "MiniMax",
+      "provider_source": "provider",
+      "provider_kind": "minimax-managed",
+      "model_config_id": "minimax/DeepSeek-Flash",
+      "modalities": {
+        "input": ["text", "image"],
+        "output": ["text"]
+      },
+      "effort_options": ["low", "medium", "high", "xhigh", "max", "default"],
+      "enabled": true,
+      "context_window_options": [400000, 1000000],
+      "default_effort": "default",
+      "context_window_option_hints": {
+        "1000000": "higher_usage"
+      },
+      "default_context_limit": 400000
+    },
+    {
+      "provider_id": "minimax",
+      "model_id": "MiniMax-M3.1-Flash",
+      "display_name": "M3.1-Flash",
+      "selected": true,
+      "variant": "thinking",
+      "supported_variants": ["", "thinking"],
+      "context_limit": 512000,
+      "max_output_tokens": 128000,
+      "thinking_config": {
+        "mode": "forced_on"
+      },
+      "provider_name": "MiniMax",
+      "provider_source": "provider",
+      "provider_kind": "minimax-managed",
+      "model_config_id": "minimax/MiniMax-M3.1-Flash",
+      "modalities": {
+        "input": ["text", "image", "video"],
+        "output": ["text"]
+      },
+      "effort_options": ["default", "low", "medium", "high", "xhigh", "max"],
+      "enabled": true,
+      "context_window_options": [512000, 1000000],
+      "default_effort": "default",
+      "context_window_option_hints": {
+        "1000000": "higher_usage"
+      },
+      "default_context_limit": 512000
+    },
+    {
+      "provider_id": "minimax",
+      "model_id": "MiniMax-M3",
+      "display_name": "M3",
+      "selected": false,
+      "variant": "thinking",
+      "supported_variants": ["", "thinking"],
+      "context_limit": 512000,
+      "max_output_tokens": 128000,
+      "thinking_config": {
+        "mode": "switchable",
+        "default_value": "true"
+      },
+      "provider_name": "MiniMax",
+      "provider_source": "provider",
+      "provider_kind": "minimax-managed",
+      "model_config_id": "minimax/MiniMax-M3",
+      "modalities": {
+        "input": ["text", "image", "video"],
+        "output": ["text"]
+      },
+      "enabled": true,
+      "context_window_options": [512000, 1000000],
+      "context_window_option_hints": {
+        "1000000": "higher_usage"
+      },
+      "default_context_limit": 512000
+    }
+  ]
+}

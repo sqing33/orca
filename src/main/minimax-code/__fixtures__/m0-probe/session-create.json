@@ -1,0 +1,31 @@
+{
+  "agent_name": "mavis",
+  "session_id": "mvs_8c5b9c90983e4a319816a917fe328932",
+  "session": {
+    "session_id": "mvs_8c5b9c90983e4a319816a917fe328932",
+    "agent_name": "mavis",
+    "session_type": 0,
+    "title": "orca-probe-disposable",
+    "archived": false,
+    "status": {
+      "status_type": 0
+    },
+    "created_at": 1798102461367,
+    "updated_at": 1798102461367,
+    "workspace_dir": "/tmp/mcode-probe-data",
+    "framework_type": "pi-agent",
+    "is_default_workspace": false,
+    "visibility": "visible",
+    "session_kind": 1,
+    "interaction_mode": 0,
+    "conversation_capabilities": {
+      "fork": true,
+      "rewind": true
+    },
+    "memory_policy": {
+      "recall_enabled": true,
+      "write_enabled": true,
+      "recall_locked": false
+    }
+  }
+}

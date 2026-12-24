@@ -60,6 +60,8 @@ export type McodeCallInput = {
   timeoutMs?: number | null
 }
 
+export type McodeFrameInput = McodeCallInput & { accept?: string } & McodeStreamCallbacks
+
 export type McodeFrameEntry = {
   id: string
   method: string

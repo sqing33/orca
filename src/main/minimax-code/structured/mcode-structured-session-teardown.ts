@@ -19,6 +19,9 @@ import { providerOutcomeLost } from '../../provider-process/provider-process-exi
 import { providerSpawnAbsent } from '../../provider-process/provider-executable-missing'
 import { McodeExitError, McodeHttpError, McodeRpcError } from '../app-server/connection'
 import type { McodeSession } from './mcode-structured-session-state'
+import type { StructuredAgentSessionAtRestCommands } from '../../native-chat/agent-session-wire/options/structured-agent-session-at-rest-commands'
+import type { AgentSessionStartEndings } from '../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
+import { stopAgentSessionProviderRoot } from '../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'
 
 export const mcodeStartupAnswer: AgentSessionStartAnswer = (cause) => {
   if (cause instanceof McodeHttpError || cause instanceof McodeRpcError) {
@@ -72,4 +75,33 @@ export async function closeMcodeSession(
     )
   }
   return true
+}
+
+export function acknowledgeMcodeSessionRelease(
+  sessions: Map<string, McodeSession>,
+  id: string
+): void {
+  const session = sessions.get(id)
+  if (
+    !session?.connection.closed ||
+    (session.connection.rootVerdict !== 'exited' &&
+      !session.connection.lastCloseResult?.killDelivered)
+  ) {
+    return
+  }
+  sessions.delete(id)
+}
+
+export async function closeAllMcodeSessions(
+  sessions: Map<string, McodeSession>,
+  endings: AgentSessionStartEndings,
+  atRestCommands?: StructuredAgentSessionAtRestCommands
+): Promise<void> {
+  endings.clear()
+  await Promise.all([
+    atRestCommands?.closeAll?.(),
+    ...[...sessions.keys()].map((id) =>
+      stopAgentSessionProviderRoot(() => closeMcodeSession(sessions.get(id), true))
+    )
+  ])
 }

@@ -23,6 +23,7 @@ import { supportsClaudeStructuredLocation } from '../../../claude/structured/lau
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
 import { MINIMAX_CODE_STRUCTURED_AGENT } from '../../../minimax-code/structured/mcode-structured-agent-definition'
+import { MCODE_CLI_CONVERSATIONS } from '../../../minimax-code/structured/mcode-structured-conversations'
 import { resolveMcodeInvocation } from '../../../minimax-code/structured/mcode-structured-launch'
 import { MCODE_MINIMUM_VERSIONS } from '../../../minimax-code/app-server/protocol'
 import { supportsSupervisedProviderChildLocation } from '../../../provider-process/supervised-provider-child-location'
@@ -243,6 +244,7 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
     metadata: {
       definition: MINIMAX_CODE_STRUCTURED_AGENT,
       modelCatalog: minimaxModelCatalogDiscovery,
+      ...MCODE_CLI_CONVERSATIONS,
       supportsLocation: supportsSupervisedProviderChildLocation,
       launchCheck: {
         resolveLaunch: async (env, commandSettings) => {

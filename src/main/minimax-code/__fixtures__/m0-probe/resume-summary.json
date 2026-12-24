@@ -1,0 +1,58 @@
+{
+  "firstStatus": 200,
+  "firstEventCount": 82,
+  "restarted": {
+    "dataDir": "/var/folders/9r/b1vhywfx6bn0mtr9gznll42w0000gn/T/mcode-probe2-data-QG4eLK"
+  },
+  "resumeStatus": 200,
+  "secondStatus": 200,
+  "resumeEventCount": 2,
+  "secondEventCount": 31,
+  "steps": [
+    {
+      "name": "initialize",
+      "ok": true,
+      "status": null
+    },
+    {
+      "name": "GET /permission/mode",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "restarted initialize",
+      "ok": true,
+      "status": null
+    },
+    {
+      "name": "GET /agent after restart",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "GET /session/:id after restart",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "POST /session/:id/message after restart",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "GET /session/:id/message after restart",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "POST /session/:id/resume (SSE)",
+      "ok": true,
+      "status": 200
+    },
+    {
+      "name": "POST /session/:id/abort",
+      "ok": true,
+      "status": 200
+    }
+  ]
+}
