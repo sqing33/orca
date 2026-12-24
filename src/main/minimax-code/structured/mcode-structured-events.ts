@@ -43,15 +43,7 @@ export class McodeTimelineTranslator {
 
   /** Opens the host-owned turn. The caller applies these events before dispatching the prompt. */
   open(clientMessageId: string, requestedAt: number, turnId: string): ProviderTimelineEvent[] {
-    this.active = true
-    this.turnId = turnId
-    this.text.clear()
-    this.tools.clear()
-    this.closedTools.clear()
-    this.toolArgs.clear()
-    this.anonymousTools = 0
-    this.anonymousChunks = 0
-    this.lastUsage = {}
+    this.beginTurn(turnId)
     return [
       { type: 'turn.open', turn: turnId, at: requestedAt },
       {
@@ -61,6 +53,24 @@ export class McodeTimelineTranslator {
         join: { turn: turnId }
       }
     ]
+  }
+
+  /** Opens a turn the provider started on its own (a finished background task woke the session). */
+  openProviderTurn(turnId: string, at: number): ProviderTimelineEvent[] {
+    this.beginTurn(turnId)
+    return [{ type: 'turn.open', turn: turnId, at }]
+  }
+
+  private beginTurn(turnId: string): void {
+    this.active = true
+    this.turnId = turnId
+    this.text.clear()
+    this.tools.clear()
+    this.closedTools.clear()
+    this.toolArgs.clear()
+    this.anonymousTools = 0
+    this.anonymousChunks = 0
+    this.lastUsage = {}
   }
 
   /** Projects one decoded SSE frame; terminal frames close every streamed item and the turn. */

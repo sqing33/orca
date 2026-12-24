@@ -93,6 +93,7 @@ export async function startMcodeSession(
   const listed = await waitStart(session, readMcodeModelsOptions(connection), signal)
   session.models = listed.models
   session.selectedModel = listed.selected ? minimaxModelSlug(listed.selected) : undefined
+  session.providerTurns.start()
 }
 
 async function resolveNativeSession(

@@ -22,6 +22,7 @@ import type { McodeConnection } from '../app-server/connection'
 import { MCODE_DEFAULT_AGENT } from '../app-server/protocol'
 import type { McodeResolvedLaunch } from './mcode-structured-launch'
 import { McodeTimelineTranslator } from './mcode-structured-events'
+import { McodeProviderTurnWatcher } from './mcode-structured-provider-turns'
 import { McodePermissions } from './mcode-permissions'
 import { mcodeExitFailure } from './mcode-structured-session-teardown'
 
@@ -56,6 +57,7 @@ export class McodeSession {
   publishedExit = false
   endedAt?: number
   activeStream: McodeStreamHandleLike | undefined
+  readonly providerTurns: McodeProviderTurnWatcher
   dispatchPending = false
 
   constructor(
@@ -93,6 +95,7 @@ export class McodeSession {
           sessionId: input.identity.sessionId
         })
     })
+    this.providerTurns = new McodeProviderTurnWatcher(this, deps.logger)
     for (const [key, value] of Object.entries(input.options ?? {})) {
       if ((key === 'model' || key === 'effort') && typeof value === 'string') {
         this.options.set(key, value)
@@ -168,10 +171,14 @@ export class McodeSession {
         new Error(`minimax-code has no option named ${key}`)
       )
     }
-    if (key === 'model' && value.trim().length > 0 && value !== 'default') {
-      if (this.models.length > 0 && !this.models.some((model) => model.id === value)) {
-        throw new AgentSessionOptionRejectedError(new Error(`Unknown MiniMax Code model: ${value}`))
-      }
+    if (
+      key === 'model' &&
+      value.trim().length > 0 &&
+      value !== 'default' &&
+      this.models.length > 0 &&
+      !this.models.some((model) => model.id === value)
+    ) {
+      throw new AgentSessionOptionRejectedError(new Error(`Unknown MiniMax Code model: ${value}`))
     }
     if (key === 'effort' && value.trim().length > 0) {
       const model = this.options.get('model') ?? this.selectedModel

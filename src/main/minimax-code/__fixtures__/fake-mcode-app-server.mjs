@@ -20,6 +20,7 @@ let streamSeq = 0
 let permissionSeq = 0
 let permissionsResolved = false
 let activeStream = null
+const eventStreamIds = []
 let nextRpcId = 0
 
 function log(entry) {
@@ -241,8 +242,71 @@ function messageStream(frame, sessionId, body) {
       }
     })
     done('finished')
+    if (scenario === 'background') {
+      setTimeout(() => {
+        sendGlobalEvent('session.start', {
+          sessionId,
+          agentName: 'mavis',
+          turnId: 'turn_task_delivery_1',
+          turnSequence: 2,
+          source: 'background-task-delivery',
+          taskId: 'bg_fake_1'
+        })
+      }, 20)
+    }
   })
   void workspace
+}
+
+function sendGlobalEvent(type, payload) {
+  const text = `data: ${JSON.stringify({
+    kind: 'event',
+    timestamp: Date.now(),
+    type,
+    source: 'local-runtime',
+    payload_json: JSON.stringify(payload)
+  })}\n\n`
+  for (const id of eventStreamIds) {
+    sendSseChunk(id, text)
+  }
+}
+
+function resumeBackgroundStream(frame, sessionId) {
+  const id = frame.id
+  notifyTransport({
+    type: 'response-start',
+    id,
+    status: 200,
+    headers: { 'content-type': 'text/event-stream' }
+  })
+  const emit = (event) =>
+    sendSseChunk(id, `data: ${JSON.stringify({ data_json: JSON.stringify(event) })}\n\n`)
+  queueMicrotask(() => {
+    emit({ type: 10 })
+    emit({
+      type: 6,
+      agent_message_chunk: {
+        msg_id: 'msg-bg-1',
+        role: 'assistant',
+        msg_content: 'background task done',
+        turn_id: 'turn_task_delivery_1'
+      }
+    })
+    emit({
+      type: 2,
+      agent_message: {
+        msg_id: 'msg-bg-1',
+        role: 'assistant',
+        msg_type: 1,
+        msg_content: 'background task done',
+        turn_id: 'turn_task_delivery_1'
+      }
+    })
+    emit({ type: 'session_status', session_status: { type: 'finished' } })
+    sendSseChunk(id, `data: ${JSON.stringify({ data_json: '[DONE]' })}\n\n`)
+    finishStream(id)
+  })
+  void sessionId
 }
 
 const pendingPermissions = []
@@ -299,6 +363,16 @@ function handleFrame(frame) {
   const { method, url, body } = frame
   const parsedBody = body ? JSON.parse(body) : undefined
   const path = String(url ?? '').replace(/^\/minimax-desktop\/api\/v1/, '')
+  if (method === 'GET' && path === '/events') {
+    notifyTransport({
+      type: 'response-start',
+      id: frame.id,
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' }
+    })
+    eventStreamIds.push(frame.id)
+    return
+  }
   if (method === 'GET' && path === '/agent') {
     return respondJson(frame, {
       agents: [
@@ -330,6 +404,10 @@ function handleFrame(frame) {
   if (method === 'POST' && /^\/session\/[^/]+\/message$/.test(path)) {
     const sessionId = decodeURIComponent(path.split('/')[2])
     return messageStream(frame, sessionId, parsedBody)
+  }
+  if (method === 'POST' && /^\/session\/[^/]+\/resume$/.test(path) && scenario === 'background') {
+    const sessionId = decodeURIComponent(path.split('/')[2])
+    return resumeBackgroundStream(frame, sessionId)
   }
   if (method === 'POST' && /^\/session\/[^/]+\/abort$/.test(path)) {
     if (activeStream) {
