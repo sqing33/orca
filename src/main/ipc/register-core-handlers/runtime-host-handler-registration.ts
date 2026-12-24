@@ -5,6 +5,7 @@ import {
   invalidateRuntimeEnvironmentTransport
 } from '../runtime-environments/runtime-environments'
 import { canCreateWslHostService } from '../wsl/wsl-host-service-availability'
+import { registerSelfHostedRelayHandlers } from '../self-hosted-relay-handlers'
 
 export async function registerRuntimeHostHandlers(
   store: Store,
@@ -12,6 +13,7 @@ export async function registerRuntimeHostHandlers(
   hostInitialization?: Promise<void>,
   shouldSkipRemoteLayoutFrame?: (environmentId: string) => boolean
 ): Promise<void> {
+  registerSelfHostedRelayHandlers(() => app.getPath('userData'))
   const tasks: Promise<void>[] = [
     registerRuntimeEnvironmentHandlers(
       store,

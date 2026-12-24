@@ -22,6 +22,7 @@ import { RuntimeInstallServerDialog } from '../managed-servers/runtime-install-s
 import { RuntimeServerList } from '../server-rows/runtime-server-list'
 import { RuntimeServerListHeader } from '../server-rows/runtime-server-list-header'
 import { RuntimeShareComputerSection } from '../pairing/runtime-share-computer-section'
+import { SelfHostedRelaySection } from '../self-hosted-relay/SelfHostedRelaySection'
 import { useRuntimeServersPage } from '../runtime-servers-page-context'
 import { openRemoteServerUpdateDialog } from '../updates/RemoteServerUpdateDialog'
 import { WslHostsSection } from '../../wsl/hosts/WslHostsSection'
@@ -204,6 +205,11 @@ export function RuntimeEnvironmentsPane({
           isDefault={activeValue === LOCAL_RUNTIME_VALUE && environments.length > 0}
         />
       ) : null}
+
+      <SelfHostedRelaySection
+        loadEnvironments={() => loadEnvironments()}
+        connectEnvironment={connectEnvironment}
+      />
 
       {/* Default-host deep links land on the list, where each row's menu changes the default. */}
       <div data-settings-section="default-runtime" className="scroll-mt-8 space-y-2">

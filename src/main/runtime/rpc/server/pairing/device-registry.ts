@@ -21,6 +21,11 @@ import {
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
 import { validGrants } from './device-registry-row-validation'
 import {
+  isDevicePublicKeyB64,
+  sanitizeDeviceLabel
+} from '../../../../../shared/remote-runtime/pairing/device-key-proof'
+import { fingerprintAuthenticatedPairingCredential } from './device-principal'
+import {
   reusablePairingOffer,
   withoutExpiredUnboundOffers,
   withoutStaleUnreusableUnboundOffers
@@ -178,6 +183,62 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     }
     this.devices = this.save(nextDevices)
     return true
+  }
+
+  /** Adds (or confirms) a runtime client enrolled by password; its key alone signs in. */
+  addEnrolledRuntimeDevice(input: {
+    deviceId: string
+    devicePublicKeyB64: string
+    name: string
+    relayBinding: RelayDeviceBinding
+  }): DeviceEntry {
+    this.adoptExternalEdits({ fresh: true })
+    if (
+      input.deviceId.length === 0 ||
+      input.deviceId.length > 128 ||
+      !isDevicePublicKeyB64(input.devicePublicKeyB64)
+    ) {
+      throw new Error('invalid_enrolled_device')
+    }
+    const existing = this.devices.find((device) => device.deviceId === input.deviceId)
+    if (existing) {
+      if (
+        existing.scope !== 'runtime' ||
+        existing.credentialKind !== 'device-key' ||
+        existing.devicePublicKeyB64 !== input.devicePublicKeyB64
+      ) {
+        throw new Error('enrolled_device_conflict')
+      }
+      const updated: DeviceEntry = { ...existing, relayBinding: input.relayBinding }
+      this.devices = this.save(
+        this.devices.map((d) => (d === existing ? updated : d)),
+        {
+          durable: true
+        }
+      )
+      return this.getDevice(input.deviceId) ?? updated
+    }
+    const keyInUse = this.devices.find(
+      (device) => device.devicePublicKeyB64 === input.devicePublicKeyB64
+    )
+    if (keyInUse) {
+      throw new Error('enrolled_device_conflict')
+    }
+    const now = Date.now()
+    const entry: DeviceEntry = {
+      deviceId: input.deviceId,
+      name: sanitizeDeviceLabel(input.name, 'Client'),
+      scope: 'runtime',
+      pairingReach: 'network',
+      credentialKind: 'device-key',
+      devicePublicKeyB64: input.devicePublicKeyB64,
+      relayBinding: input.relayBinding,
+      callerFingerprint: fingerprintAuthenticatedPairingCredential(`enrolled:${input.deviceId}`),
+      pairedAt: now,
+      lastSeenAt: 0
+    }
+    this.devices = this.save([...this.devices, entry], { durable: true })
+    return this.getDevice(input.deviceId) ?? entry
   }
 
   /** The offer re-advertisement under `offerTtlMs` would reuse (only when its token is still in memory). */

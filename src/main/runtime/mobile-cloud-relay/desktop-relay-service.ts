@@ -26,6 +26,11 @@ import { deriveRelayHostId } from './director/relay-http-client'
 import { RelayDemandLedger } from './demand/relay-demand-ledger'
 import { createRelayRegionPreferenceReader } from './region-selection/relay-region-preference-reader'
 import { createRelayNetworkRoutes } from './relay-network-routes'
+import { selfHostedRelayEnabled } from '../../../shared/remote-runtime/relay/self-hosted-relay'
+import type { RelayControlClient } from './control-channel/relay-control-client'
+import type { RelayHostInfoMessage } from './control-channel/relay-control-protocol'
+import { RelayEnrollmentHost } from './enrollment/relay-enrollment-host'
+import { getHostEnrollmentService } from './enrollment/relay-enrollment-service'
 
 type DesktopRelayServiceOptions = {
   authConfig: OrcaCloudAuthConfig
@@ -33,6 +38,7 @@ type DesktopRelayServiceOptions = {
   appVersion: string
   runtimeRpc: OrcaRuntimeRpcServer
   onStatus: MobileRelayStatusPublisher
+  hostDisplayName?: string
 }
 
 // Revive dead brokers lacking retry timers (sleep/token expiry) without requiring user Retry.
@@ -46,6 +52,12 @@ export class DesktopRelayService {
   private readonly revokeOutbox: RelayRevokeOutbox
   private readonly runtimeRpc: OrcaRuntimeRpcServer
   private readonly demandLedger: RelayDemandLedger
+  private readonly enrollmentHost = new RelayEnrollmentHost()
+  private readonly enrollmentService: ReturnType<typeof getHostEnrollmentService>
+  private readonly selfHosted = selfHostedRelayEnabled()
+  private readonly hostDisplayName: string
+  private readonly appVersion: string
+  private readonly stopListeningHostInfo: () => void
   private demandExpiryTimer: ReturnType<typeof setTimeout> | null = null
   private livenessTimer: ReturnType<typeof setInterval> | null = null
   private stopped = false
@@ -58,11 +70,16 @@ export class DesktopRelayService {
     }
     this.runtimeRpc = options.runtimeRpc
     this.revokeOutbox = options.runtimeRpc.getRelayRevokeOutbox()
+    this.hostDisplayName = options.hostDisplayName ?? ''
+    this.appVersion = options.appVersion
+    this.enrollmentService = getHostEnrollmentService(options.userDataPath)
+    this.stopListeningHostInfo = this.enrollmentService.onHostInfoChanged(() => this.sendHostInfo())
     this.demandLedger = new RelayDemandLedger({
       deviceRegistry: options.runtimeRpc.getDeviceRegistry()!,
       botShareDevices: () => options.runtimeRpc.getBotShareDevices()?.list() ?? [],
       revokeOutbox: this.revokeOutbox,
-      relayHostId: deriveRelayHostId(keypair.publicKey)
+      relayHostId: deriveRelayHostId(keypair.publicKey),
+      alwaysOn: selfHostedRelayEnabled()
     })
     const regionPreference = createRelayRegionPreferenceReader(options)
     this.coordinator = new RelayAuthCoordinator({
@@ -84,6 +101,20 @@ export class DesktopRelayService {
           measureRegionDecision: regionPreference.measureRegionDecision,
           onAssignedCellActive: regionPreference.noteAssignedCell,
           onStatus: options.onStatus,
+          onEnrollBegin: async (context, request) =>
+            this.enrollmentHost.handleBegin({
+              ...context,
+              request,
+              service: this.enrollmentService
+            }),
+          onEnrollComplete: async (context, request) =>
+            this.enrollmentHost.handleComplete({
+              ...context,
+              request,
+              registry: this.runtimeRpc.getDeviceRegistry()!,
+              service: this.enrollmentService
+            }),
+          onControlActive: (control, relayHostId) => this.sendHostInfoTo(control, relayHostId),
           ...createRelayNetworkRoutes()
         })
         void this.flushRevokeOutbox(broker)
@@ -244,7 +275,42 @@ export class DesktopRelayService {
     this.demandExpiryTimer = null
     clearInterval(this.livenessTimer ?? undefined)
     this.livenessTimer = null
+    this.stopListeningHostInfo()
     this.coordinator.stop()
+  }
+
+  private hostInfo(relayHostId: string): RelayHostInfoMessage {
+    const displayName = this.hostDisplayName.trim().slice(0, 64)
+    const status = this.enrollmentService.getStatus()
+    return {
+      type: 'host-info',
+      v: 1,
+      displayName: displayName.length > 0 ? displayName : relayHostId,
+      platform: process.platform.slice(0, 32),
+      appVersion: this.appVersion.slice(0, 128),
+      enrollEnabled: status.enabled && status.hasPassword
+    }
+  }
+
+  private sendHostInfoTo(control: RelayControlClient, relayHostId: string): void {
+    if (!this.selfHosted || !control.isLive()) {
+      return
+    }
+    try {
+      control.sendHostInfo(this.hostInfo(relayHostId))
+    } catch {
+      // Control closed before host-info could be sent.
+    }
+  }
+
+  private sendHostInfo(): void {
+    if (!this.selfHosted) {
+      return
+    }
+    const broker = this.coordinator.getActiveBroker()
+    if (broker instanceof RelaySessionBroker) {
+      broker.sendHostInfo(this.hostInfo(broker.hostId))
+    }
   }
 
   private async flushRevokeOutbox(broker: RelaySessionBroker): Promise<void> {

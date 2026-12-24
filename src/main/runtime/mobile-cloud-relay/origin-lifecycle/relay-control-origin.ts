@@ -1,6 +1,7 @@
 import type { RelayControlOriginOptions } from './relay-control-origin-options'
 import { CloudRelayTransport } from '../../rpc/transports/relay-transport'
 import { RelayControlClient } from '../control-channel/relay-control-client'
+import { relayIdentityKey } from '../authentication/relay-auth-identity'
 import type {
   RelayConnectionOpenMessage,
   RelayHostHelloAckMessage
@@ -222,6 +223,12 @@ export class RelayControlOrigin {
   ): Promise<OpenedControl> {
     // Only a primary-path control watches for a stall; the alternate is kept until rotation.
     const watchStall = dialUrl === this.cellUrl && this.alternateCellUrls.length > 0
+    const enrollmentContext = {
+      relayHostId: this.options.relayHostId,
+      ownerIdentityKey: relayIdentityKey(this.options.identity)
+    }
+    const onEnrollBegin = this.options.onEnrollBegin
+    const onEnrollComplete = this.options.onEnrollComplete
     const control: RelayControlClient = new RelayControlClient({
       cellUrl: dialUrl,
       // Read at dial time: a failover resume waits out jitter and earlier alternates first.
@@ -238,6 +245,12 @@ export class RelayControlOrigin {
           }
         : {}),
       onConnectionOpen: (message) => this.openConnection(control, message),
+      onEnrollBegin: onEnrollBegin
+        ? (request) => onEnrollBegin(enrollmentContext, request)
+        : undefined,
+      onEnrollComplete: onEnrollComplete
+        ? (request) => onEnrollComplete(enrollmentContext, request)
+        : undefined,
       onDrain: (message) => this.options.onDrain(this, message),
       onPendingChanged: () => this.options.onPendingChanged?.(this),
       onClose: (code) => {
@@ -314,6 +327,14 @@ export class RelayControlOrigin {
       this.transport.hasConnection(connId)
     )
     dials.forEach((message) => this.dialConnection(message))
+    try {
+      this.options.onControlActive?.(control, this.options.relayHostId)
+    } catch (error) {
+      console.warn(
+        '[relay] control-active hook failed:',
+        error instanceof Error ? error.message : ''
+      )
+    }
   }
 
   private openConnection(control: RelayControlClient, message: RelayConnectionOpenMessage): void {

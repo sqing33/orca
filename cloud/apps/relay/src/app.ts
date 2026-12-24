@@ -86,6 +86,10 @@ import {
 import { createRelayTokenVerifier, readBearer } from './authentication/relay-token-verifier.js'
 import type { RelayJWKSet } from './authentication/stale-if-error-jwks.js'
 import { stagingAsiaProofMembership } from './cell/admission/staging-asia-proof-admission.js'
+import { createSelfHostedAuth } from './self-hosted/token-signer.js'
+import { registerSelfHostedAuthRoutes } from './self-hosted/auth-routes.js'
+import { registerSelfHostedDirectoryRoutes } from './self-hosted/directory-routes.js'
+import type { SelfHostedDirectoryOperations } from './self-hosted/contracts.js'
 import {
   runInStickySlot,
   StickySlotStatements,
@@ -192,6 +196,7 @@ export function createRelayApp(
       selectedRegion?: RelayRegion
       fallback: boolean
     }) => void
+    selfHostedDirectory?: SelfHostedDirectoryOperations
   }
 ): Hono<RelayAppEnv> {
   const app = new Hono<RelayAppEnv>()
@@ -397,6 +402,19 @@ export function createRelayApp(
     reserve: operations.cellReserve,
     demote: operations.cellDemote
   })
+
+  const selfHostedAuth = createSelfHostedAuth(config)
+  if (selfHostedAuth) {
+    registerSelfHostedAuthRoutes(app, config, selfHostedAuth)
+    if (operations.selfHostedDirectory && config.role !== 'cell') {
+      registerSelfHostedDirectoryRoutes(
+        app,
+        config,
+        operations.selfHostedDirectory,
+        operations.relayJwks
+      )
+    }
+  }
 
   // Google Front End reserves /healthz. Report drain cap before isolation so an unsupported pace refuses without touching the cell.
   app.get('/health', (context) =>

@@ -3,7 +3,10 @@ import {
   remoteRuntimeOneLinkTestSwitchOn,
   setRemoteRuntimeOneLink
 } from '../../../../shared/remote-runtime/control/remote-runtime-one-link'
-import { isRuntimeRelayEndpoint } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import {
+  isRuntimeRelayEndpoint,
+  runtimeRelayPairingEnabled
+} from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import { ORCA_CLOUD_RELAY_ONE_LINK_FLAG } from '../../../../shared/orca-profiles/orca-cloud-capabilities'
 import { isActiveCloudFlagOn } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
 import type { RemoteRuntimeSharedControlConnection } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
@@ -29,8 +32,13 @@ export function remoteRuntimeOneLinkAllowed(
   if (connection.credential.kind === 'device-key') {
     return true
   }
+  // Self-hosted Relay hosts have no other address to dial; official Relay keeps the cloud rollout gate.
   if (isRuntimeRelayEndpoint(connection.endpoint)) {
-    return isActiveCloudFlagOn(ORCA_CLOUD_RELAY_ONE_LINK_FLAG) || remoteRuntimeOneLinkTestSwitchOn()
+    return (
+      runtimeRelayPairingEnabled() ||
+      isActiveCloudFlagOn(ORCA_CLOUD_RELAY_ONE_LINK_FLAG) ||
+      remoteRuntimeOneLinkTestSwitchOn()
+    )
   }
   return remoteRuntimeOneLinkTestSwitchOn() && !isWslOrcadEnvironmentId(environmentId)
 }

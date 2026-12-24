@@ -85,6 +85,10 @@
     "./ingress-header": {
       "types": "./dist/ingress-header.d.ts",
       "default": "./dist/ingress-header.js"
+    },
+    "./self-hosted-directory": {
+      "types": "./dist/self-hosted-directory.d.ts",
+      "default": "./dist/self-hosted-directory.js"
     }
   }
 }

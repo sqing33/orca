@@ -4,7 +4,15 @@ import type { MobileSocketWiring } from '../../rpc/mobile/mobile-socket-wiring'
 import type { RelayIdentity } from '../session-lifecycle/relay-session-broker-contract'
 import type { RelayAssignment } from '../director/relay-http-client'
 import type { RelayControlOrigin } from './relay-control-origin'
-import type { RelayDrainMessage } from '../control-channel/relay-control-protocol'
+import type { RelayControlClient } from '../control-channel/relay-control-client'
+import type {
+  RelayDrainMessage,
+  RelayEnrollBeginMessage,
+  RelayEnrollBeginReply,
+  RelayEnrollCompleteMessage,
+  RelayEnrollCompleteReply,
+  RelayEnrollmentContext
+} from '../control-channel/relay-control-protocol'
 
 export type RelayControlOriginOptions = {
   assignment: RelayAssignment
@@ -23,6 +31,15 @@ export type RelayControlOriginOptions = {
   onDataPathUnhealthy: (origin: RelayControlOrigin) => void
   onClose: (origin: RelayControlOrigin, code: number) => void
   onPendingChanged?: (origin: RelayControlOrigin) => void
+  onControlActive?: (control: RelayControlClient, relayHostId: string) => void
+  onEnrollBegin?: (
+    context: RelayEnrollmentContext,
+    request: RelayEnrollBeginMessage
+  ) => Promise<RelayEnrollBeginReply>
+  onEnrollComplete?: (
+    context: RelayEnrollmentContext,
+    request: RelayEnrollCompleteMessage
+  ) => Promise<RelayEnrollCompleteReply>
   // Test seam: deterministic failover start jitter.
   random?: () => number
 }

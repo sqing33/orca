@@ -51,6 +51,7 @@ import {
   type RelayDatabase
 } from './database/database.js'
 import { HostSessionRegistry } from './connections/host-session-registry.js'
+import { HostDirectoryStore } from './directory/host-directory-store.js'
 import { observeRelayDatabase } from './database/observed-relay-database.js'
 import { RelayObservability } from './observability/relay-observability.js'
 import { combineRegionalRehomeSafety } from './assignment/regional-rehome/regional-rehome-safety.js'
@@ -174,6 +175,7 @@ export function createRelayServer(
   const relayJwks = createStaleIfErrorJWKSet(new URL(config.jwksUrl))
   const verifyRelayToken = createRelayTokenVerifier(config, relayJwks)
   const store = new RelayCredentialStore(observedDatabase, options.now)
+  const directoryStore = new HostDirectoryStore(observedDatabase, options.now)
   // Bound once the poller below exists; without one, no poll ever reads as dead.
   const pollEvidence: { deadCellVerdict?: ShadowSeatPoller['deadCellVerdict'] } = {}
   const assignments = new RelayAssignmentStore(observedDatabase, options.now, {
@@ -447,7 +449,8 @@ export function createRelayServer(
               cellId: config.cellId
             })
         }
-      : undefined
+      : undefined,
+    directoryStore
   )
   // Expire booking units even with no reserving directors; leaving reserve also re-registers memory controls.
   let appliedAdmitMode = effectiveAdmitMode()
@@ -551,7 +554,25 @@ export function createRelayServer(
           shadowCompare.compare(route, identity, answer)
         }
       : undefined,
-    recordRegionSelection: (input) => observability.recordRegionSelection?.(input)
+    recordRegionSelection: (input) => observability.recordRegionSelection?.(input),
+    ...(config.selfHostedAuth
+      ? {
+          selfHostedDirectory: {
+            listHosts: (userId) => directoryStore.listHosts(userId),
+            getHost: (userId, relayHostId) => directoryStore.getHost(userId, relayHostId),
+            isHostOnline: (input) =>
+              sessions.hasActiveControl({ userId: input.userId, relayHostId: input.relayHostId }),
+            hostSupportsEnrollment: (input) => sessions.hostSupportsEnrollment(input),
+            hostAssignmentEpoch: (input) => sessions.get(input)?.assignmentEpoch ?? 1,
+            beginEnrollment: (input, request, timeoutMs) =>
+              sessions.beginEnrollment(input, request, timeoutMs),
+            completeEnrollment: (input, request, timeoutMs) =>
+              sessions.completeEnrollment(input, request, timeoutMs),
+            consumeEnrollmentRate: (input) => store.consumeRate(input),
+            createInvite: (input, relayDeviceId) => store.createInvite(input, relayDeviceId)
+          }
+        }
+      : {})
   })
   const observedFetch: typeof app.fetch = async (...args) => {
     const startedAt = performance.now()

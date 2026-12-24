@@ -4,7 +4,11 @@ import { listRelayedWslHosts } from '../relayed-wsl/relayed-wsl-host-list'
 import { onRelayedWslHostListStale } from '../relayed-wsl/relayed-wsl-host-connection'
 import { RELAYED_WSL_HOST_LIST_STALE_CHANNEL } from '../../../../shared/remote-runtime/relay/relayed-wsl-host-list-channel'
 import { withTestRelayReach } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
-import { clearRelayDialHolds } from '../connections/runtime-environment-relay-link'
+import {
+  clearRelayDialHolds,
+  configureRelayLinkStore
+} from '../connections/runtime-environment-relay-link'
+import { registerEnrolledDeviceKeySigner } from '../../../runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store'
 import { BrowserWindow, ipcMain } from 'electron'
 import {
   bindPairedTeammateView,
@@ -81,6 +85,8 @@ export function registerRuntimeEnvironmentConnectivityHandlers({
   getUserDataPath,
   invalidateTransport
 }: ConnectivityHandlerOptions): void {
+  configureRelayLinkStore(getUserDataPath())
+  registerEnrolledDeviceKeySigner(getUserDataPath())
   stopPairedTeammateViewSwitch?.()
   stopPairedTeammateViewSwitch = onTeamSharingSwitched((on) => {
     if (!on) {

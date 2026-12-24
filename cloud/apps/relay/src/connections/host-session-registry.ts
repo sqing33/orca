@@ -1,7 +1,25 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { ASSIGNMENT_LIMITS } from '@orca-cloud/relay-contract/assignment-invariants'
 import { RELAY_DEFAULT_REGION, type RelayRegion } from '@orca-cloud/relay-contract/relay-regions'
-import { AuthRefreshSchema, DeviceRevokeSchema, HostChallengeAckSchema, HostHelloSchema, InviteCreateSchema, MAX_EARLY_E2EE_HEADER_BYTES, RELAY_HOST_CAPABILITY_EARLY_E2EE_HELLO, RELAY_HOST_CAPABILITY_PENDING_CONN_DETAILS, RELAY_HOST_CAPABILITY_IDLE_REGIONAL_REHOME } from '@orca-cloud/relay-contract/control-messages'
+import {
+  AuthRefreshSchema,
+  DeviceRevokeSchema,
+  EnrollApprovedSchema,
+  EnrollChallengeSchema,
+  EnrollCompleteSchema,
+  HostChallengeAckSchema,
+  HostHelloSchema,
+  HostInfoSchema,
+  InviteCreateSchema,
+  MAX_EARLY_E2EE_HEADER_BYTES,
+  RELAY_HOST_CAPABILITY_EARLY_E2EE_HELLO,
+  RELAY_HOST_CAPABILITY_ENROLLMENT,
+  RELAY_HOST_CAPABILITY_HOST_INFO,
+  RELAY_HOST_CAPABILITY_PENDING_CONN_DETAILS,
+  RELAY_HOST_CAPABILITY_IDLE_REGIONAL_REHOME,
+  type EnrollApproved,
+  type EnrollChallenge
+} from '@orca-cloud/relay-contract/control-messages'
 import { buildHostChallengePlaintext, buildHostProofMacInput, buildHostProofTranscript } from '@orca-cloud/relay-contract/host-proof-transcript'
 import { CONTROL_CONTINUITY_LIMITS } from '@orca-cloud/relay-contract/control-continuity'
 import { DeviceCredentialInstallSchema, DeviceCredentialInstallStatusSchema, DeviceResumeConfirmSchema } from '@orca-cloud/relay-contract/credential-messages'
@@ -13,6 +31,12 @@ import nacl from 'tweetnacl'
 import type WebSocket from 'ws'
 import type { RawData } from 'ws'
 import type { RelayConfig } from '../config.js'
+import type { HostDirectoryStore } from '../directory/host-directory-store.js'
+import {
+  RelayEnrollmentError,
+  sanitizeClientName,
+  type EnrollmentIdentity
+} from '../self-hosted/contracts.js'
 import type { AssignmentLeaseClass } from '../assignment/assignment-lease.js'
 import type { AssignmentLeaseShadow } from '../assignment/assignment-lease-shadow.js'
 import type { RelayAssignmentStore } from '../assignment/assignment-store.js'
@@ -111,6 +135,21 @@ export type HostSession = {
 }
 
 export type RegionalHostDrainOutcome = 'accepted' | 'already-accepted' | 'host-not-connected'
+
+type PendingEnrollment = {
+  reqId: string
+  userId: string
+  relayHostId: string
+  phase: 'awaiting-challenge' | 'awaiting-approved'
+  relayDeviceId: string
+  resolve: (value: unknown) => void
+  reject: (error: Error) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+const MAX_PENDING_ENROLLMENTS = 1024
+const MAX_PENDING_PER_HOST = 4
+const ENROLLMENT_TTL_MS = 120_000
 
 type PendingConnection = {
   connId: string
@@ -300,6 +339,8 @@ type ReregistrationEntry = { key: string; generation: number; attempts: number; 
 
 export class HostSessionRegistry {
   private readonly sessions = new Map<string, HostSession>()
+  private readonly pendingEnrollments = new Map<string, PendingEnrollment>()
+  private readonly directorySeenWrites = new Map<string, Promise<void>>()
   private readonly pendingConnOwners = new Map<string, HostSession>()
   private readonly activationQueues = new Map<string, Promise<void>>()
   // Outlive 30s orphan grace so phones can explain a signed-out host’s absence minutes later.
@@ -457,7 +498,8 @@ export class HostSessionRegistry {
     private readonly random: () => number = Math.random,
     private readonly cellIncarnation?: string,
     private readonly assignmentLeaseShadow?: AssignmentLeaseShadow,
-    private readonly reserveAdmission?: CellReserveAdmission
+    private readonly reserveAdmission?: CellReserveAdmission,
+    private readonly directoryStore?: HostDirectoryStore
   ) {
     this.seatLog = new CellSeatLog(undefined, now)
     this.postProofCloses = new PostProofCloseLog(observer)
@@ -1786,7 +1828,8 @@ export class HostSessionRegistry {
               hello.data.assignmentEpoch,
               hello.data.appVersion,
               connectionInclusionWatermark,
-              admittedFromMemory ? { reservedBy } : undefined
+              admittedFromMemory ? { reservedBy } : undefined,
+              hello.data.hostPublicKeyB64
             ),
           socket,
           'host activation'
@@ -1806,7 +1849,8 @@ export class HostSessionRegistry {
     appVersion: string,
     connectionInclusionWatermark?: number,
     // Present when the hello was admitted from memory: no database registration.
-    reserved?: { reservedBy?: string }
+    reserved?: { reservedBy?: string },
+    hostPublicKeyB64?: string
   ): Promise<void> {
     const refused = { relayHostId: identity.relayHostId, generation, appVersion }
     const release = this.beginIdleWork(identity.relayHostId)
@@ -1867,7 +1911,8 @@ export class HostSessionRegistry {
           assignmentEpoch,
           appVersion,
           connectionInclusionWatermark,
-          reserved
+          reserved,
+          hostPublicKeyB64
         )
       })
     this.activationQueues.set(key, activation)
@@ -1888,7 +1933,8 @@ export class HostSessionRegistry {
     assignmentEpoch: number,
     appVersion: string,
     connectionInclusionWatermark?: number,
-    reserved?: { reservedBy?: string }
+    reserved?: { reservedBy?: string },
+    hostPublicKeyB64?: string
   ): Promise<void> {
     const refused = { relayHostId: identity.relayHostId, generation, appVersion }
     let controlActivityId: string | null = null
@@ -1988,6 +2034,7 @@ export class HostSessionRegistry {
       this.demotedSeats.delete(this.key(identity.sub, identity.relayHostId))
       this.appendSeatChange(existing, 'join', undefined, reserved?.reservedBy)
       if (existing.regionalDrainAttemptId) this.reassertRegionalDrain(existing)
+      this.recordDirectorySeen(identity, hostPublicKeyB64, appVersion)
       previousSocket?.close(RELAY_CLOSE_CODE.PEER_DROPPED, 'control rebound')
       return
     }
@@ -2062,6 +2109,35 @@ export class HostSessionRegistry {
     this.wireActiveControl(session)
     this.sendHelloAck(session)
     this.appendSeatChange(session, 'join', undefined, reserved?.reservedBy)
+    this.recordDirectorySeen(identity, hostPublicKeyB64, appVersion)
+  }
+
+  private recordDirectorySeen(
+    identity: RelayTokenClaims,
+    hostPublicKeyB64: string | undefined,
+    appVersion: string
+  ): void {
+    if (!this.directoryStore || !hostPublicKeyB64) return
+    const key = this.key(identity.sub, identity.relayHostId)
+    const write = this.directoryStore
+      .upsertSeen({
+        userId: identity.sub,
+        relayHostId: identity.relayHostId,
+        hostPublicKeyB64,
+        appVersion,
+        now: this.now()
+      })
+      .catch((error: unknown) => {
+        console.warn(
+          '[orca-relay] host directory upsert failed:',
+          error instanceof Error ? error.message : 'unknown'
+        )
+      })
+    this.directorySeenWrites.set(key, write)
+    const cleanup = (): void => {
+      if (this.directorySeenWrites.get(key) === write) this.directorySeenWrites.delete(key)
+    }
+    void write.then(cleanup, cleanup)
   }
 
   private refuseProvenControl(
@@ -2254,6 +2330,9 @@ export class HostSessionRegistry {
           )
           return
         }
+        if (this.resolvePendingEnrollment(session, parsed)) {
+          return
+        }
         this.guardSessionTask(
           () => this.acceptControlCommand(session, parsed.type, raw),
           socket,
@@ -2267,6 +2346,7 @@ export class HostSessionRegistry {
       if (session.socket !== socket || session.state === 'closed') return
       session.socket = null
       session.state = session.regionalDrainAttemptId ? 'drain-only' : 'orphaned'
+      this.rejectPendingEnrollmentsForKey(this.key(session.identity.sub, session.relayHostId))
       if (session.heartbeatTimer) clearInterval(session.heartbeatTimer)
       session.heartbeatTimer = null
       session.orphanTimer = setTimeout(() => {
@@ -2594,6 +2674,24 @@ export class HostSessionRegistry {
     if (typeof type !== 'string' || !session.socket) return
     try {
       const identity = { userId: session.identity.sub, relayHostId: session.relayHostId }
+      if (type === 'host-info') {
+        if (session.state !== 'active') throw new Error('authorization_expired')
+        const request = HostInfoSchema.parse(payload(raw, type))
+        if (this.directoryStore) {
+          // Host info can arrive before the activation's directory insert commits.
+          await this.directorySeenWrites.get(this.key(identity.userId, identity.relayHostId))
+          await this.directoryStore.updateHostInfo({
+            userId: identity.userId,
+            relayHostId: identity.relayHostId,
+            displayName: request.displayName,
+            platform: request.platform,
+            appVersion: request.appVersion ?? session.appVersion,
+            enrollEnabled: request.enrollEnabled,
+            now: this.now()
+          })
+        }
+        return
+      }
       if (type === 'invite-create') {
         if (session.state !== 'active') throw new Error('authorization_expired')
         const request = InviteCreateSchema.parse(payload(raw, type))
@@ -2706,6 +2804,7 @@ export class HostSessionRegistry {
         send(session.socket, 'device-revoked', { reqId: request.reqId })
         return
       }
+      if (type === 'control-error') return
       this.sendControlError(session, undefined, 'unknown_control_message')
     } catch (error) {
       const reqId = (() => {
@@ -2742,6 +2841,182 @@ export class HostSessionRegistry {
       controlRttMs: session.controlRttSamplesMs.at(-1) ?? null,
       pong: msSinceLastPong > RELAY_PROTOCOL_LIMITS.controlPingIntervalMs ? 'stale' : 'fresh'
     })
+  }
+
+  hostSupportsEnrollment(input: EnrollmentIdentity): boolean {
+    const session = this.get(input)
+    if (!session || session.state !== 'active' || !session.socket) return false
+    if (session.socket.readyState !== session.socket.OPEN) return false
+    return this.hostCapabilities.get(session.socket)?.has(RELAY_HOST_CAPABILITY_ENROLLMENT) === true
+  }
+
+  hostSupportsHostInfo(input: EnrollmentIdentity): boolean {
+    const session = this.get(input)
+    if (!session || session.state !== 'active' || !session.socket) return false
+    return this.hostCapabilities.get(session.socket)?.has(RELAY_HOST_CAPABILITY_HOST_INFO) === true
+  }
+
+  beginEnrollment(
+    input: EnrollmentIdentity,
+    request: { relayDeviceId: string; clientPublicKeyB64: string; clientName: string },
+    timeoutMs: number
+  ): Promise<EnrollChallenge> {
+    const session = this.get(input)
+    if (!session || session.state !== 'active' || !session.socket || session.socket.readyState !== session.socket.OPEN) {
+      return Promise.reject(new RelayEnrollmentError('host_unavailable'))
+    }
+    if (!this.hostCapabilities.get(session.socket)?.has(RELAY_HOST_CAPABILITY_ENROLLMENT)) {
+      return Promise.reject(new RelayEnrollmentError('enrollment_unsupported'))
+    }
+    if (this.pendingEnrollments.size >= MAX_PENDING_ENROLLMENTS) {
+      return Promise.reject(new RelayEnrollmentError('rate_limited'))
+    }
+    let perHost = 0
+    for (const pending of this.pendingEnrollments.values()) {
+      if (pending.userId === input.userId && pending.relayHostId === input.relayHostId) perHost += 1
+    }
+    if (perHost >= MAX_PENDING_PER_HOST) {
+      return Promise.reject(new RelayEnrollmentError('rate_limited'))
+    }
+    const reqId = randomUUID()
+    const { promise, resolve, reject } = Promise.withResolvers<EnrollChallenge>()
+    const timer = setTimeout(() => {
+      this.pendingEnrollments.delete(reqId)
+      reject(new RelayEnrollmentError('host_timeout'))
+    }, timeoutMs)
+    timer.unref?.()
+    this.pendingEnrollments.set(reqId, {
+      reqId,
+      userId: input.userId,
+      relayHostId: input.relayHostId,
+      phase: 'awaiting-challenge',
+      relayDeviceId: request.relayDeviceId,
+      resolve: (value) => resolve(value as EnrollChallenge),
+      reject,
+      timer
+    })
+    try {
+      send(session.socket!, 'enroll-begin', {
+        v: 1,
+        reqId,
+        relayDeviceId: request.relayDeviceId,
+        clientPublicKeyB64: request.clientPublicKeyB64,
+        clientName: sanitizeClientName(request.clientName)
+      })
+    } catch {
+      clearTimeout(timer)
+      this.pendingEnrollments.delete(reqId)
+      reject(new RelayEnrollmentError('host_unavailable'))
+    }
+    return promise
+  }
+
+  completeEnrollment(
+    input: EnrollmentIdentity,
+    request: { reqId: string; proofB64: string },
+    timeoutMs: number
+  ): Promise<EnrollApproved> {
+    const pending = this.pendingEnrollments.get(request.reqId)
+    if (
+      !pending ||
+      pending.phase !== 'awaiting-challenge' ||
+      pending.userId !== input.userId ||
+      pending.relayHostId !== input.relayHostId
+    ) {
+      return Promise.reject(new RelayEnrollmentError('enrollment_expired'))
+    }
+    const session = this.get(input)
+    if (!session || session.state !== 'active' || !session.socket || session.socket.readyState !== session.socket.OPEN) {
+      this.finishPendingEnrollment(pending, new RelayEnrollmentError('host_unavailable'))
+      return Promise.reject(new RelayEnrollmentError('host_unavailable'))
+    }
+    clearTimeout(pending.timer)
+    pending.phase = 'awaiting-approved'
+    const { promise, resolve, reject } = Promise.withResolvers<EnrollApproved>()
+    pending.resolve = (value) => resolve(value as EnrollApproved)
+    pending.reject = reject
+    pending.timer = setTimeout(() => {
+      this.pendingEnrollments.delete(pending.reqId)
+      reject(new RelayEnrollmentError('host_timeout'))
+    }, timeoutMs)
+    pending.timer.unref?.()
+    try {
+      send(session.socket!, 'enroll-complete', {
+        v: 1,
+        reqId: request.reqId,
+        proofB64: request.proofB64
+      })
+    } catch {
+      clearTimeout(pending.timer)
+      this.pendingEnrollments.delete(pending.reqId)
+      reject(new RelayEnrollmentError('host_unavailable'))
+    }
+    return promise
+  }
+
+  private resolvePendingEnrollment(
+    session: HostSession,
+    message: Record<string, unknown>
+  ): boolean {
+    const reqId = typeof message.reqId === 'string' ? message.reqId : null
+    if (!reqId) return false
+    const pending = this.pendingEnrollments.get(reqId)
+    if (!pending) {
+      return false
+    }
+    if (pending.userId !== session.identity.sub || pending.relayHostId !== session.relayHostId) {
+      return false
+    }
+    if (message.type === 'control-error') {
+      const code = typeof message.code === 'string' ? message.code : 'host_error'
+      this.finishPendingEnrollment(pending, mapHostControlError(code))
+      return true
+    }
+    if (pending.phase === 'awaiting-challenge' && message.type === 'enroll-challenge') {
+      const parsed = EnrollChallengeSchema.safeParse(message)
+      if (!parsed.success || parsed.data.reqId !== reqId) {
+        this.finishPendingEnrollment(pending, new RelayEnrollmentError('host_error'))
+        return true
+      }
+      clearTimeout(pending.timer)
+      pending.resolve(parsed.data)
+      // The relay keeps the challenge until completeEnrollment consumes it; expire unfollowed ones.
+      pending.timer = setTimeout(() => {
+        this.pendingEnrollments.delete(reqId)
+      }, ENROLLMENT_TTL_MS)
+      pending.timer.unref?.()
+      return true
+    }
+    if (pending.phase === 'awaiting-approved' && message.type === 'enroll-approved') {
+      const parsed = EnrollApprovedSchema.safeParse(message)
+      if (
+        !parsed.success ||
+        parsed.data.reqId !== reqId ||
+        parsed.data.relayDeviceId !== pending.relayDeviceId
+      ) {
+        this.finishPendingEnrollment(pending, new RelayEnrollmentError('host_error'))
+        return true
+      }
+      clearTimeout(pending.timer)
+      this.pendingEnrollments.delete(reqId)
+      pending.resolve(parsed.data)
+      return true
+    }
+    return false
+  }
+
+  private finishPendingEnrollment(pending: PendingEnrollment, error: Error): void {
+    clearTimeout(pending.timer)
+    this.pendingEnrollments.delete(pending.reqId)
+    pending.reject(error)
+  }
+
+  private rejectPendingEnrollmentsForKey(key: string): void {
+    for (const pending of [...this.pendingEnrollments.values()]) {
+      if (this.key(pending.userId, pending.relayHostId) === key) {
+        this.finishPendingEnrollment(pending, new RelayEnrollmentError('host_unavailable'))
+      }
+    }
   }
 
   private sendControlError(session: HostSession, reqId: string | undefined, code: string): void {
@@ -2827,6 +3102,21 @@ export class HostSessionRegistry {
     void this.store.deactivateBasis(connId).catch(() => {
       console.warn('[orca-relay] basis deactivation deferred to credential cleanup')
     })
+  }
+}
+
+function mapHostControlError(code: string): RelayEnrollmentError {
+  switch (code) {
+    case 'enrollment_disabled':
+    case 'invalid_proof':
+    case 'enrollment_expired':
+    case 'rate_limited':
+    case 'device_conflict':
+    case 'enrollment_unsupported':
+    case 'host_unavailable':
+      return new RelayEnrollmentError(code)
+    default:
+      return new RelayEnrollmentError('host_error')
   }
 }
 

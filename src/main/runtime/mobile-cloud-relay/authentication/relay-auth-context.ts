@@ -2,11 +2,24 @@ import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/prof
 import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
 import { readFreshOrcaCloudSession } from '../../../orca-profiles/cloud-session/profile-cloud-session-refresh'
 import type { RelayAuthContext } from './relay-auth-identity'
+import { readSelfHostedRelayEnv } from '../../../../shared/remote-runtime/relay/self-hosted-relay'
 
 export async function readRelayAuthContext(
   authConfig: OrcaCloudAuthConfig,
   userDataPath: string
 ): Promise<RelayAuthContext | null> {
+  const selfHosted = readSelfHostedRelayEnv()
+  if (selfHosted) {
+    return {
+      identity: {
+        userId: selfHosted.groupUserId,
+        profileId: selfHosted.groupProfileId,
+        organizationId: selfHosted.groupOrgId
+      },
+      accessToken: selfHosted.groupSecret,
+      relayEntitled: true
+    }
+  }
   const active = ensureActiveOrcaProfile(userDataPath)
   if (!active.profile.cloud) {
     return null

@@ -17,6 +17,7 @@ import {
 } from '../director/relay-http-client'
 import { relayIdentityKey } from '../authentication/relay-auth-identity'
 import type { RelayControlRecovery } from '../authentication/relay-coordinated-broker'
+import type { RelayHostInfoMessage } from '../control-channel/relay-control-protocol'
 import { RelayOriginPool } from '../origin-lifecycle/relay-origin-pool'
 import { RelayRegionRefresh } from '../region-selection/relay-region-refresh'
 import { relayRenewalDelayMs } from './relay-renewal-jitter'
@@ -52,6 +53,9 @@ export class RelaySessionBroker {
       fetch: options.fetch,
       createControlSocket: options.createControlSocket,
       createDataSocket: options.createDataSocket,
+      onControlActive: options.onControlActive,
+      onEnrollBegin: options.onEnrollBegin,
+      onEnrollComplete: options.onEnrollComplete,
       random: options.random,
       now: options.now
     })
@@ -140,6 +144,19 @@ export class RelaySessionBroker {
       inviteToken: invite.inviteToken,
       inviteExpiresAt: invite.expiresAt,
       e2eeFraming: 2
+    }
+  }
+
+  sendHostInfo(info: RelayHostInfoMessage): boolean {
+    const control = this.originPool.activeControl
+    if (!control?.isLive()) {
+      return false
+    }
+    try {
+      control.sendHostInfo(info)
+      return true
+    } catch {
+      return false
     }
   }
 

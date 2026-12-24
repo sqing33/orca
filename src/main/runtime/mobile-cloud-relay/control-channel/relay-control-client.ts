@@ -7,11 +7,20 @@ import {
   RelayConnectionOpenMessageSchema,
   RelayControlErrorMessageSchema,
   RelayDrainMessageSchema,
+  RelayEnrollBeginMessageSchema,
+  RelayEnrollCompleteMessageSchema,
   RelayHostChallengeMessageSchema,
   RelayHostHelloAckMessageSchema,
+  RelayHostInfoMessageSchema,
   encodeRelayHostHello,
   parseRelayControlMessage,
+  type RelayEnrollBeginMessage,
+  type RelayEnrollBeginReply,
+  type RelayEnrollCompleteMessage,
+  type RelayEnrollCompleteReply,
+  type RelayEnrollErrorReply,
   type RelayHostHelloAckMessage,
+  type RelayHostInfoMessage,
   type RelayInviteCreatedMessage
 } from './relay-control-protocol'
 import { RelayControlRequests } from './relay-control-requests'
@@ -160,6 +169,11 @@ export class RelayControlClient {
     return this.requests.confirmResume(reqId, basisConnId, (payload) => this.sendActive(payload))
   }
 
+  sendHostInfo(info: RelayHostInfoMessage): void {
+    const parsed = RelayHostInfoMessageSchema.parse(info)
+    this.sendActive(parsed)
+  }
+
   closeNow(hostCloseReason?: RelayHostCloseReason): void {
     const wasConnecting = this.state === 'opening' || this.state === 'proving'
     this.state = 'closed'
@@ -231,10 +245,53 @@ export class RelayControlClient {
     if (this.requests.resolveMessage(message)) {
       return
     }
+    const enrollBegin = RelayEnrollBeginMessageSchema.safeParse(message)
+    if (enrollBegin.success) {
+      void this.handleEnrollBegin(enrollBegin.data)
+      return
+    }
+    const enrollComplete = RelayEnrollCompleteMessageSchema.safeParse(message)
+    if (enrollComplete.success) {
+      void this.handleEnrollComplete(enrollComplete.data)
+      return
+    }
     // Remote-wire compatibility requires dropping unknown well-formed frames and late replies.
     // Closing control would orphan every phone through reconnect throttling.
     const messageType = typeof message.type === 'string' ? message.type : 'unknown'
     console.warn(`[relay] ignoring unrecognized control message type=${messageType}`)
+  }
+
+  private async handleEnrollBegin(request: RelayEnrollBeginMessage): Promise<void> {
+    const reply: RelayEnrollBeginReply = this.options.onEnrollBegin
+      ? await this.options.onEnrollBegin(request).catch((): RelayEnrollErrorReply => ({
+          type: 'control-error',
+          reqId: request.reqId,
+          code: 'enrollment_failed'
+        }))
+      : { type: 'control-error', reqId: request.reqId, code: 'enrollment_disabled' }
+    this.sendEnrollReply(reply)
+  }
+
+  private async handleEnrollComplete(request: RelayEnrollCompleteMessage): Promise<void> {
+    const reply: RelayEnrollCompleteReply = this.options.onEnrollComplete
+      ? await this.options.onEnrollComplete(request).catch((): RelayEnrollErrorReply => ({
+          type: 'control-error',
+          reqId: request.reqId,
+          code: 'enrollment_failed'
+        }))
+      : { type: 'control-error', reqId: request.reqId, code: 'enrollment_disabled' }
+    this.sendEnrollReply(reply)
+  }
+
+  private sendEnrollReply(reply: RelayEnrollBeginReply | RelayEnrollCompleteReply): void {
+    if (!this.socket || (this.state !== 'active' && this.state !== 'draining')) {
+      return
+    }
+    try {
+      this.sendActive(reply)
+    } catch {
+      // Control closed while the handler ran.
+    }
   }
 
   private handleProofMessage(message: Record<string, unknown>): void {
@@ -275,7 +332,7 @@ export class RelayControlClient {
     }
   }
 
-  private sendActive(payload: Record<string, unknown>): void {
+  private sendActive(payload: object): void {
     if (!this.socket || (this.state !== 'active' && this.state !== 'draining')) {
       throw new Error('relay_control_not_active')
     }
