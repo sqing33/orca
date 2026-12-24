@@ -1,7 +1,10 @@
-import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
+import { AgentModelChannelTabs } from './AgentModelChannelTabs'
+import { agentModelChannels, filterModelChoicesByChannel } from './agent-model-channels'
+import { useRememberedModelChannel } from './agent-model-channel-store'
 import {
   agentLaunchSetupModelFilter,
   agentLaunchSetupModelRows
@@ -118,6 +121,17 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   const state = useAgentLaunchSetupState(entry, draft, disabled, props.effortDefault ?? true)
   const { models, currentModel, hasModels, catalogPending, catalogMessage, modelInArguments } =
     state
+  const channels = useMemo(() => agentModelChannels(models), [models])
+  const { channel: rememberedChannel, remember: rememberChannel } = useRememberedModelChannel(
+    entry.agent
+  )
+  const activeChannel = channels.some((channel) => channel.id === rememberedChannel)
+    ? rememberedChannel
+    : undefined
+  const visibleModels = useMemo(
+    () => filterModelChoicesByChannel(models, activeChannel),
+    [models, activeChannel]
+  )
   const modelPicksDisabled = state.modelDisabled
   useDemandSetupModelEfforts(entry, currentModel)
   const installed = entry.surfaces.length > 0
@@ -132,11 +146,11 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
         : 'none'
   const choiceList = useRef<HTMLDivElement>(null)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
-    models.some((model) => model.id === currentModel && model.isLegacy)
+    visibleModels.some((model) => model.id === currentModel && model.isLegacy)
   )
   const modelRows = agentLaunchSetupModelRows(
     entry.agent,
-    searching ? [] : models,
+    searching ? [] : visibleModels,
     currentModel,
     modelQuery,
     legacyExpanded,
@@ -148,7 +162,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
     modelList,
     searching ? startKey : modelRows.start,
     searching ? '' : modelQuery,
-    models.length,
+    visibleModels.length,
     searching
   )
   const use = (surface: AgentPickerSurface) => {
@@ -165,7 +179,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
         key={model.id}
         value={model.id}
         label={model.label}
-        detail={modelRows.details.get(model.id)}
+        detail={channels.length > 1 ? undefined : modelRows.details.get(model.id)}
         legacy={Boolean(modelQuery.trim() && model.legacy)}
         current={current}
         disabled={modelPicksDisabled}
@@ -271,6 +285,13 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : (
             <div className={isSwitcher ? 'shrink-0' : 'shrink-0 px-2 pt-2 pb-1'}>{searchInput}</div>
           )}
+          {installed && !search ? (
+            <AgentModelChannelTabs
+              channels={channels}
+              value={activeChannel}
+              onValueChange={rememberChannel}
+            />
+          ) : null}
           {!installed && !searching ? (
             <AgentLaunchInstallPrompt entry={entry} />
           ) : (

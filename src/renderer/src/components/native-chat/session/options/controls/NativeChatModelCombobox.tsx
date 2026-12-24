@@ -22,6 +22,12 @@ import { sayNativeChatSessionOptionTranslated as say } from './native-chat-sessi
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { modelPickerSections } from '../../../../../../../shared/agent-session/options/model-catalog/legacy-agent-models'
 import { AgentPickerModelRow } from '../../../../agent/AgentPickerModelRow'
+import { AgentModelChannelTabs } from '../../../../agent/AgentModelChannelTabs'
+import {
+  agentModelChannels,
+  filterModelChoicesByChannel
+} from '../../../../agent/agent-model-channels'
+import { useRememberedModelChannel } from '../../../../agent/agent-model-channel-store'
 import { AgentPickerLegacyModelsToggle } from '../../../../agent/AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from '../../../../agent/use-legacy-models-expanded'
 import { useSetupModelHighlight } from '../../../../agent/use-setup-model-highlight'
@@ -44,6 +50,8 @@ type NativeChatModelComboboxProps = {
   cliUpdate?: SessionOptionsCliUpdate
   /** Override search placeholder, e.g. "Search Claude models…" inside the many-harness switcher. */
   placeholder?: string
+  /** The model's agent, whose remembered model channel this picker resumes. */
+  agent?: string
 }
 
 export function NativeChatModelCombobox({
@@ -54,7 +62,8 @@ export function NativeChatModelCombobox({
   busy,
   onSelect,
   cliUpdate,
-  placeholder
+  placeholder,
+  agent
 }: NativeChatModelComboboxProps): React.JSX.Element {
   const t = useTranslate()
   const searchLabel =
@@ -62,15 +71,26 @@ export function NativeChatModelCombobox({
   const search = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
+  const channels = useMemo(() => agentModelChannels(choices), [choices])
+  const { channel: rememberedChannel, remember: rememberChannel } = useRememberedModelChannel(agent)
+  const activeChannel = channels.some((channel) => channel.id === rememberedChannel)
+    ? rememberedChannel
+    : undefined
+  const visibleChoices = useMemo(
+    () => filterModelChoicesByChannel(choices, activeChannel),
+    [choices, activeChannel]
+  )
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
-    choices.some((choice) => choice.value === currentValue && choice.legacy)
+    visibleChoices.some((choice) => choice.value === currentValue && choice.legacy)
   )
   const matcher = useMemo(() => nativeChatModelSearchMatcher(query), [query])
   // A query of only "/" or "-" filters nothing, so it browses rather than revealing search-only rows.
   const searching = matcher !== null
   // Built on a list's first search and reused after; cmdk asks for every row on every keystroke.
   const searchTexts = searching
-    ? nativeChatModelSearchIndex(choices, (choice) => nativeChatSessionChoiceLabel(choice, say))
+    ? nativeChatModelSearchIndex(visibleChoices, (choice) =>
+        nativeChatSessionChoiceLabel(choice, say)
+      )
     : null
   // Why not cmdk's scorer: it matches scattered letters and reorders the host's list.
   const modelChoiceFilter = (value: string, search: string, keywords?: string[]): number => {
@@ -82,7 +102,7 @@ export function NativeChatModelCombobox({
     return matches(text) ? 1 : 0
   }
   const sections = modelPickerSections({
-    models: choices,
+    models: visibleChoices,
     current: currentValue,
     query: searching ? query : '',
     expanded: legacyExpanded
@@ -93,10 +113,13 @@ export function NativeChatModelCombobox({
     () => resolveModelCliUpdatePrompt(cliUpdate, listedModelIds, query),
     [cliUpdate, listedModelIds, query]
   )
-  const duplicateDetails = nativeChatModelDuplicateNameDetails(
-    [...sections.rows, ...(sections.legacy?.rows ?? [])],
-    (choice) => nativeChatSessionChoiceLabel(choice, say)
-  )
+  // Channel tabs already tell same-named rows apart; the row's id would only repeat the channel.
+  const duplicateDetails = visibleChoices.some((choice) => choice.channel)
+    ? new Map<string, string>()
+    : nativeChatModelDuplicateNameDetails(
+        [...sections.rows, ...(sections.legacy?.rows ?? [])],
+        (choice) => nativeChatSessionChoiceLabel(choice, say)
+      )
   const renderChoice = (choice: SessionOptionSelectChoice) => {
     const label = nativeChatSessionChoiceLabel(choice, say)
     const current = choice.value === currentValue
@@ -119,7 +142,12 @@ export function NativeChatModelCombobox({
       sections.legacy?.rows.some((choice) => choice.value === currentValue))
       ? currentValue
       : undefined
-  const highlight = useSetupModelHighlight(list, start, searching ? query : '', choices.length)
+  const highlight = useSetupModelHighlight(
+    list,
+    start,
+    searching ? query : '',
+    visibleChoices.length
+  )
   return (
     <div className="contents" onKeyDown={highlight.endKey}>
       <Command
@@ -138,6 +166,11 @@ export function NativeChatModelCombobox({
           placeholder={searchLabel}
           value={query}
           onValueChange={setQuery}
+        />
+        <AgentModelChannelTabs
+          channels={channels}
+          value={activeChannel}
+          onValueChange={rememberChannel}
         />
         {readOnly && readOnlyReason ? (
           <div className="px-3 py-1.5 text-xs text-muted-foreground">{readOnlyReason}</div>
