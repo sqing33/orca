@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import {
+  MINIMAX_DEFAULT_MODEL_SLUG,
+  minimaxModelOptions,
+  minimaxModelRoute,
+  minimaxModelSlug,
+  parseMinimaxModelSlug
+} from './model-catalog'
+import type { McodeModel } from './protocol'
+
+const MODELS: McodeModel[] = [
+  {
+    provider_id: 'minimax',
+    provider_name: 'MiniMax',
+    model_id: 'MiniMax-M3',
+    display_name: 'MiniMax M3',
+    variant: 'highspeed',
+    selected: true,
+    context_limit: 512000,
+    default_effort: 'medium',
+    effort_options: ['low', 'medium', 'high']
+  },
+  {
+    provider_id: 'anthropic',
+    model_id: 'claude-sonnet',
+    display_name: 'Claude Sonnet',
+    enabled: false
+  }
+]
+
+describe('MiniMax model catalog conversion', () => {
+  it('round-trips picker slugs including provider and variant into a message route', () => {
+    const slug = minimaxModelSlug(MODELS[0])
+    expect(slug).toBe('MiniMax-M3:highspeed@minimax')
+    expect(parseMinimaxModelSlug(slug)).toEqual({
+      provider_id: 'minimax',
+      model_id: 'MiniMax-M3',
+      variant: 'highspeed'
+    })
+    expect(minimaxModelRoute({ model: slug, effort: 'high' })).toEqual({
+      provider_id: 'minimax',
+      model_id: 'MiniMax-M3',
+      variant: 'highspeed',
+      thinking: { effort: 'high' }
+    })
+    expect(minimaxModelRoute({ model: MINIMAX_DEFAULT_MODEL_SLUG, effort: 'high' })).toBeUndefined()
+    expect(minimaxModelRoute({ effort: 'high' })).toBeUndefined()
+  })
+
+  it('lists enabled models with default model, efforts and context descriptions', () => {
+    expect(minimaxModelOptions(MODELS)).toEqual([
+      {
+        id: 'MiniMax-M3:highspeed@minimax',
+        label: 'MiniMax M3 (highspeed) · MiniMax',
+        description: 'Context window: 512K',
+        isDefault: true,
+        defaultEffort: 'medium',
+        efforts: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' }
+        ]
+      }
+    ])
+  })
+})

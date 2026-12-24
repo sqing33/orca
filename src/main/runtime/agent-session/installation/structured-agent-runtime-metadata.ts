@@ -22,6 +22,13 @@ import { isNativeLocalLocation as supportsCodexStructuredLocation } from '../../
 import { supportsClaudeStructuredLocation } from '../../../claude/structured/launch/claude-structured-location-support'
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
+import { MINIMAX_CODE_STRUCTURED_AGENT } from '../../../minimax-code/structured/mcode-structured-agent-definition'
+import { resolveMcodeInvocation } from '../../../minimax-code/structured/mcode-structured-launch'
+import { MCODE_MINIMUM_VERSIONS } from '../../../minimax-code/app-server/protocol'
+import { supportsSupervisedProviderChildLocation } from '../../../provider-process/supervised-provider-child-location'
+import { minimaxModelCatalogDiscovery } from '../model-catalog/structured-agent-model-catalog-discovery'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import {
   resolveStructuredClaudeAccountHomePath,
@@ -50,7 +57,7 @@ import type {
 } from './structured-agent-runtime-registration-types'
 
 export type StructuredAgentRuntimeCatalogEntry =
-  | { kind: 'pi' | 'codex' | 'claude'; metadata: StructuredAgentRuntimeMetadata }
+  | { kind: 'pi' | 'codex' | 'claude' | 'minimax-code'; metadata: StructuredAgentRuntimeMetadata }
   | { kind: 'acp'; metadata: StructuredAgentRuntimeMetadata; spec: AcpLaunchSpec }
 
 // Why the host's data folder: a start runs Orca's installed release before PATH.
@@ -228,6 +235,40 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
             ...(purpose === 'launch' || purpose === 'identity' ? { purpose: 'identity' } : {}),
             getClaudeConfigDirectory: services.getClaudeConfigDirectory
           })
+        )
+    }
+  },
+  {
+    kind: 'minimax-code',
+    metadata: {
+      definition: MINIMAX_CODE_STRUCTURED_AGENT,
+      modelCatalog: minimaxModelCatalogDiscovery,
+      supportsLocation: supportsSupervisedProviderChildLocation,
+      launchCheck: {
+        resolveLaunch: async (env, commandSettings) => {
+          const resolved = await resolveMcodeInvocation({
+            resolveEnvironment: async () => env,
+            commandSettings,
+            resolveWorkingDirectory: () => homedir()
+          })
+          return { command: resolved.command, prefixArgs: resolved.prefixArgs, env: resolved.env }
+        },
+        minimumVersions: MCODE_MINIMUM_VERSIONS
+      },
+      chatProgram: {
+        resolve: async (env, commandSettings) => {
+          const resolved = await resolveMcodeInvocation({
+            resolveEnvironment: async () => env,
+            commandSettings,
+            resolveWorkingDirectory: () => homedir()
+          })
+          return { command: resolved.command, prefixArgs: resolved.prefixArgs, env: resolved.env }
+        }
+      },
+      resolveAccountHome: async ({ launchEnv }) =>
+        agentSessionAccountHome(
+          MINIMAX_CODE_STRUCTURED_AGENT,
+          launchEnv.MINIMAX_DATA_DIR?.trim() || join(homedir(), '.minimax')
         )
     }
   },

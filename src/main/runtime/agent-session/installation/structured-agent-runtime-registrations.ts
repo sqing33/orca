@@ -61,11 +61,10 @@ function savedProviderTurns(context: StructuredAgentAdapterContext): SavedProvid
   }
 }
 
-function optionalBackgroundCompaction(backgroundCompaction?: () => boolean): {
+const optionalBackgroundCompaction = (
   backgroundCompaction?: () => boolean
-} {
-  return backgroundCompaction ? { backgroundCompaction } : {}
-}
+): { backgroundCompaction?: () => boolean } =>
+  backgroundCompaction ? { backgroundCompaction } : {}
 
 function createCodexAdapter(context: StructuredAgentAdapterContext): StructuredAgentRuntimeAdapter {
   const { deps, followUps, host } = context
@@ -292,6 +291,8 @@ function registrationWithAdapter(
       return Object.assign(entry.metadata, { createAdapter: createCodexAdapter })
     case 'claude':
       return Object.assign(entry.metadata, { createAdapter: createClaudeAdapter })
+    case 'minimax-code':
+      return Object.assign(entry.metadata, { createAdapter: createMinimaxCodeAdapter })
     case 'acp':
       return Object.assign(entry.metadata, { createAdapter: createAcpAdapter(entry.spec) })
   }

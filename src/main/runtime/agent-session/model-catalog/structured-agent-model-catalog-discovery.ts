@@ -85,6 +85,31 @@ export function claudeModelCatalogDiscovery(
   }
 }
 
+export function minimaxModelCatalogDiscovery({
+  deps,
+  environment
+}: StructuredAgentModelCatalogContext): AgentModelCatalogDiscovery {
+  return {
+    kind: 'probe',
+    // `/models/list` marks the account's selected model.
+    listingNamesConfiguredModel: true,
+    probe: lazyModelCatalogProbe(
+      async () =>
+        (
+          await import('../../../minimax-code/app-server/model-catalog-probe')
+        ).createMcodeModelCatalogProbe({
+          resolveEnvironment: () => environment.resolveAgentEnvironment('minimax-code'),
+          resolveSavedEnvironment: () => environment.resolveAgentEnvironment('minimax-code', true),
+          refreshEnvironmentAfterMiss: environment.refreshAfterMissingProgram,
+          ...(deps.resolveAgentCommandSettings
+            ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
+            : {})
+        }),
+      { legacy: false }
+    )
+  }
+}
+
 export function acpModelCatalogDiscovery(
   spec: AcpLaunchSpec,
   { deps, environment }: StructuredAgentModelCatalogContext
