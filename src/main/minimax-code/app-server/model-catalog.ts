@@ -48,14 +48,42 @@ export function minimaxModelSlug(
     : `${base}@${model.provider_id}`
 }
 
+/** `thinking` is the default variant for most MiniMax Code rows, so it adds nothing but noise. */
+function minimaxShowsVariant(model: McodeModel): boolean {
+  const variant = model.variant
+  if (variant === undefined || variant.length === 0) {
+    return false
+  }
+  if (variant.toLowerCase() === 'thinking') {
+    return false
+  }
+  return !/-thinking$/i.test(model.model_id)
+}
+
 export function minimaxModelName(model: McodeModel): string {
   const variant = model.variant
-  const displayName = model.display_name ?? model.model_id
+  const rawName = model.display_name ?? model.model_id
+  const displayName = minimaxShowsVariant(model) ? rawName : rawName.replace(/-thinking$/i, '')
   const withVariant =
-    variant === undefined || variant.length === 0 ? displayName : `${displayName} (${variant})`
+    variant === undefined || variant.length === 0 || !minimaxShowsVariant(model)
+      ? displayName
+      : `${displayName} (${variant})`
   return model.provider_name === undefined || model.provider_name.length === 0
     ? withVariant
     : `${withVariant} · ${model.provider_name}`
+}
+
+function minimaxModelChannel(model: McodeModel): AgentSessionModelOption['channel'] {
+  const id = model.provider_id
+  if (id === undefined || id.length === 0) {
+    return undefined
+  }
+  return {
+    id,
+    ...(model.provider_name === undefined || model.provider_name.length === 0
+      ? {}
+      : { label: model.provider_name })
+  }
 }
 
 /** Splits a picker slug back into the fields `POST /session/:id/message` expects. */
@@ -101,8 +129,10 @@ export function minimaxModelOptions(models: readonly McodeModel[]): AgentSession
     .map((model) => {
       const id = minimaxModelSlug(model)
       const defaultEffort = model.default_effort ?? undefined
+      const channel = minimaxModelChannel(model)
       return {
         id,
+        ...(channel ? { channel } : {}),
         label: minimaxModelName(model),
         ...(model.context_limit !== undefined
           ? { description: `Context window: ${formatContextWindow(model.context_limit)}` }

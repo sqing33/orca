@@ -91,6 +91,7 @@ export function modelMenuOptions(
           return (
             live ?? {
               id: model.id,
+              ...(model.channel ? { channel: model.channel } : {}),
               label: model.label,
               description: model.description,
               isDefault: model.isDefault === true,

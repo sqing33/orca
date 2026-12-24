@@ -17,9 +17,11 @@ import { savableChatPermissionModes } from '../../../agent-launch/permissions/ag
 export function sourceControlActionAgentPicksModel(
   agent: string | null | undefined
 ): agent is TuiAgent {
-  return (
-    isTuiAgent(agent) && Boolean(getAgentSessionOptionLaunchCatalog(agent)?.modelApply.launchArgs)
-  )
+  if (!isTuiAgent(agent)) {
+    return false
+  }
+  const catalog = getAgentSessionOptionLaunchCatalog(agent)
+  return Boolean(catalog?.modelApply.launchArgs || catalog?.structuredModelChoice === true)
 }
 
 /** The one route a saved choice reaches, for the hint under its control; null reaches both. */

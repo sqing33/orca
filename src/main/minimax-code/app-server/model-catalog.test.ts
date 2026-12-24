@@ -51,6 +51,7 @@ describe('MiniMax model catalog conversion', () => {
     expect(minimaxModelOptions(MODELS)).toEqual([
       {
         id: 'MiniMax-M3:highspeed@minimax',
+        channel: { id: 'minimax', label: 'MiniMax' },
         label: 'MiniMax M3 (highspeed) · MiniMax',
         description: 'Context window: 512K',
         isDefault: true,
@@ -62,5 +63,17 @@ describe('MiniMax model catalog conversion', () => {
         ]
       }
     ])
+  })
+
+  it('hides the thinking variant from the name while the slug still routes it', () => {
+    const thinking: McodeModel = { ...MODELS[0], variant: 'thinking' }
+    expect(minimaxModelSlug(thinking)).toBe('MiniMax-M3:thinking@minimax')
+    expect(minimaxModelOptions([thinking])[0]).toMatchObject({
+      id: 'MiniMax-M3:thinking@minimax',
+      label: 'MiniMax M3 · MiniMax'
+    })
+    expect(
+      minimaxModelOptions([{ ...thinking, model_id: 'MiniMax-M3-thinking' }])[0]
+    ).toMatchObject({ label: 'MiniMax M3 · MiniMax' })
   })
 })

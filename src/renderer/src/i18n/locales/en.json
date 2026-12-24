@@ -23146,6 +23146,11 @@
     }
   },
   "components": {
+    "agent": {
+      "modelChannels": {
+        "all": "All channels"
+      }
+    },
     "onboarding": {
       "flow": {
         "stepTooltip": {

@@ -231,6 +231,8 @@ function buildAgentResumeInvocation(
     // falls through
     case 'kimi':
       return `${baseCommand} --session ${sessionArg}`
+    case 'minimax-code':
+      return `${baseCommand} --session ${sessionArg}`
     case 'copilot':
       return `${baseCommand} --resume=${sessionArg}`
     // Muse resume is workspace-scoped; retain the cwd prefix.
