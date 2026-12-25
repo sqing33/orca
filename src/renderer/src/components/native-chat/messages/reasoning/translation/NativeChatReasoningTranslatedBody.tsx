@@ -71,6 +71,8 @@ export function NativeChatReasoningTranslatedBody({
   const [showOriginal, setShowOriginal] = useState(false)
   const display: ReasoningTranslationDisplay = host?.config?.reasoningTranslationDisplay ?? 'toggle'
   const hasTranslation = translation.translated.trim().length > 0
+  const translatedMarkdown =
+    translation.translated + markdown.slice(Math.min(translation.translatedUntil, markdown.length))
 
   const original = (
     <NativeChatReasoningBody
@@ -83,7 +85,7 @@ export function NativeChatReasoningTranslatedBody({
   const translated = (
     <NativeChatReasoningBody
       rowKey={rowKey === undefined ? undefined : `${rowKey}:translated`}
-      markdown={translation.translated}
+      markdown={translatedMarkdown}
       streaming={translation.status === 'translating'}
     />
   )

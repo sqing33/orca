@@ -48,7 +48,7 @@ export function useNativeChatReasoningTranslation(input: {
   text: string
   streaming: boolean
   open: boolean
-}): TranslationState & { retry: () => void } {
+}): TranslationState & { translatedUntil: number; retry: () => void } {
   const host = useNativeChatReasoningTranslationHost()
   const intlLocale = useIntlLocale()
   const config = host?.config ?? null
@@ -315,5 +315,5 @@ export function useNativeChatReasoningTranslation(input: {
     startDrainRef.current()
   }, [])
 
-  return { ...state, retry }
+  return { ...state, translatedUntil: offsetRef.current, retry }
 }
