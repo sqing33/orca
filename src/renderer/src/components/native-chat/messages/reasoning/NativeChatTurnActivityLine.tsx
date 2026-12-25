@@ -23,7 +23,7 @@ import {
   formatNativeChatDuration,
   type NativeChatActiveTurnLabel
 } from '../../../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
-import { NativeChatReasoningBody } from './NativeChatReasoningDisclosure'
+import { NativeChatReasoningTranslatedBody } from './translation/NativeChatReasoningTranslatedBody'
 import { NativeChatTimelineRightSlot } from '../events/native-chat-timeline-row'
 import { useNativeChatDisclosure } from '../disclosure/native-chat-disclosure-store'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -304,10 +304,12 @@ export function NativeChatTurnActivityLine({
           <NativeChatReplyRevealsContext.Provider value={heldReveals}>
             <NativeChatHeldTextSessionContext.Provider value={context?.heldTextSession}>
               <NativeChatSaveFallbackContext.Provider value={context?.savesAsRepliesGrow ?? false}>
-                <NativeChatReasoningBody
+                <NativeChatReasoningTranslatedBody
+                  messageId={reasoning.message.id}
                   rowKey={disclosureKey}
                   markdown={reasoning.markdown}
                   streaming
+                  open={open}
                   savedRevision={reasoning.message.journalRevision}
                 />
               </NativeChatSaveFallbackContext.Provider>

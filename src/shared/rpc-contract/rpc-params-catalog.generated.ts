@@ -963,6 +963,10 @@ import {
   RepoSparsePresetSave,
   RepoUpdate
 } from './projects/repo-params'
+import {
+  ReasoningTranslationProviderSetParams,
+  ReasoningTranslationTranslateParams
+} from './reasoning-translation/reasoning-translation-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import { OpenFileTab } from './session-tabs/session-tab-open-file-params'
@@ -1148,7 +1152,8 @@ import {
   SubscribeTurnCompletionsParams,
   ThreadGoalParams,
   ToolCallerParams,
-  UnsubscribeParams
+  UnsubscribeParams,
+  WorkflowAgentTranscriptParams
 } from './structured-agent-session/structured-agent-session-params'
 import { RespondToQuestionParams } from './structured-agent-session/structured-agent-session-question-params'
 import {
@@ -1480,6 +1485,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.threadGoal': ThreadGoalParams,
   'agentSession.toolCaller': ToolCallerParams,
   'agentSession.unsubscribe': UnsubscribeParams,
+  'agentSession.workflowAgentTranscript': WorkflowAgentTranscriptParams,
   'agentSessionAttachment.read': AttachmentReadParams,
   'agentSessionAttachment.readTextChunk': AttachmentTextReadParams,
   'agentSessionAttachment.uploadAbort': AttachmentUploadIdParams,
@@ -2465,6 +2471,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'projectHostSetup.list': null,
   'projectHostSetup.setupExistingFolder': ProjectHostSetupExistingFolder,
   'projectHostSetup.update': ProjectHostSetupUpdate,
+  'reasoningTranslation.provider.clear': null,
+  'reasoningTranslation.provider.set': ReasoningTranslationProviderSetParams,
+  'reasoningTranslation.provider.status': null,
+  'reasoningTranslation.translate': ReasoningTranslationTranslateParams,
   'reference.find': ReferenceFind,
   'reference.list': ReferenceList,
   'repo.add': RepoPath,

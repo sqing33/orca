@@ -1,5 +1,6 @@
 import type { GlobalSettings } from './global-settings-types'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import { DEFAULT_REASONING_TRANSLATION_SETTINGS } from '../reasoning-translation/types'
 
 /** Built per call so no profile shares the array and object values. */
 export function getDefaultNativeChatSettings() {
@@ -22,6 +23,7 @@ export function getDefaultNativeChatSettings() {
     nativeChatShellEnvironmentVariables: [],
     nativeChatSessionOptions: {},
     // New chats of agents on their own settings; others start in their agent permission.
-    nativeChatPermissionMode: 'full-access'
+    nativeChatPermissionMode: 'full-access',
+    ...DEFAULT_REASONING_TRANSLATION_SETTINGS
   } satisfies Partial<GlobalSettings>
 }

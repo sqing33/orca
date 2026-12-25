@@ -1,3 +1,10 @@
+# 本地类型检查约定
+
+- 只使用项目脚本做类型检查：`pnpm tc:node`、`pnpm tc:web`、`pnpm tc:cli` 或 `pnpm check:changed`；禁止裸跑 `tsc`、`tsc -b`、`npx tsc`、`node_modules/.bin/tsc`、`pnpm exec tsc`。
+- 一次只跑一个 project，不同时运行 node + web；改 `src/renderer` 用 `pnpm tc:web`，改 `src/main` 用 `pnpm tc:node`，改 `src/cli` 用 `pnpm tc:cli`，改 `src/shared` 才按需跑多个。
+- 默认使用 runner 的 Bun compiler；内存紧张时加 `--bun-threads=2 --bun-concurrency=1`，必要时降到 1/1。
+- 不要设置 `ORCA_TYPECHECK_HOST_COORDINATION=0`；让 typecheck 通过 host memory lease 排队。
+
 # Never steal focus
 
 - Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.

@@ -11,6 +11,8 @@ import {
   rowsBesideStreamedText
 } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { NativeChatMessageList } from '../NativeChatMessageList'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { NativeChatReasoningTranslationProvider } from '../messages/reasoning/translation/native-chat-reasoning-translation-context'
 import { NativeChatSideChatForkPointContext } from '../messages/actions/native-chat-fork-context'
 import { NativeChatSlackPeopleContext } from '../native-chat-markdown-mentions'
 import { focusNativeChatPromptCard } from '../prompts/use-native-chat-prompt-card-focus'
@@ -28,6 +30,11 @@ import {
   type NativeChatSubagentView
 } from './native-chat-open-subagent'
 import { NativeChatSubagentSheet } from './NativeChatSubagentSheet'
+import {
+  NativeChatWorkflowAgentTranscript,
+  type NativeChatWorkflowAgentSource
+} from './NativeChatWorkflowAgentTranscript'
+import { workflowAgentIdOfView } from '../../../../../shared/native-chat/transcript/subagents/native-chat-workflow-agent-view'
 import { NativeChatInSubagentSheet } from './native-chat-subagent-sheet-context'
 import { NativeChatSubagentSheetHost } from './NativeChatSubagentSheetLayer'
 
@@ -77,6 +84,8 @@ export function NativeChatSubagentTranscripts({
   paneKey,
   find,
   transport,
+  workflowAgents,
+  translationTarget,
   ...props
 }: React.ComponentProps<typeof NativeChatMessageList> & {
   /** The chat's status pane key, which also names it to the sidebar's subagent rows. */
@@ -84,6 +93,10 @@ export function NativeChatSubagentTranscripts({
   find: Pick<NativeChatFind, 'isOpen' | 'query'>
   /** The chat's own composer transport, through which its MCP Apps send messages. */
   transport?: NativeChatStructuredComposerTransport
+  /** Absent where the chat's host runs no workflows of its own (a terminal chat). */
+  workflowAgents?: NativeChatWorkflowAgentSource
+  /** Host whose settings, network and provider translate reasoning for display. */
+  translationTarget?: RuntimeClientTarget
 }): React.JSX.Element {
   const mcpAppChat = useNativeChatMcpAppChat(
     transport,
@@ -97,6 +110,7 @@ export function NativeChatSubagentTranscripts({
   const waiting =
     host?.waiting !== undefined ? host.waiting : props.awaitingInput ? null : undefined
   const openId = useNativeChatOpenSubagent(paneKey)?.agentId ?? null
+  const workflowAgentId = workflowAgentIdOfView(openId)
   const open = useCallback(
     (agentId: string | null) => openNativeChatSubagent(paneKey, agentId),
     [paneKey]
@@ -207,20 +221,35 @@ export function NativeChatSubagentTranscripts({
             <NativeChatInSubagentSheet value>
               {/* The conversation's waiting mail draws in the conversation, not in a subagent's rows. */}
               <NativeChatWaitingAgentMailRowsContext value={null}>
-                <NativeChatMessageList
-                  key={openId}
-                  session={props.session}
-                  journalItems={props.journalItems}
-                  journalSubmissions={props.journalSubmissions}
-                  journalLatestTurn={props.journalLatestTurn}
-                  subagentRoster={props.subagentRoster}
-                  subagentView={shown}
-                  isVisible={isVisible}
-                  isWorking={false}
-                  expandSignal={props.expandSignal}
-                  structuredAttachments={props.structuredAttachments}
-                  runtimeContext={props.runtimeContext}
-                />
+                {workflowAgentId !== null && workflowAgents ? (
+                  <NativeChatWorkflowAgentTranscript
+                    key={openId}
+                    agentId={workflowAgentId}
+                    paneKey={paneKey}
+                    source={workflowAgents}
+                    view={shown}
+                    session={props.session}
+                    isVisible={isVisible}
+                    expandSignal={props.expandSignal}
+                    structuredAttachments={props.structuredAttachments}
+                    runtimeContext={props.runtimeContext}
+                  />
+                ) : (
+                  <NativeChatMessageList
+                    key={openId}
+                    session={props.session}
+                    journalItems={props.journalItems}
+                    journalSubmissions={props.journalSubmissions}
+                    journalLatestTurn={props.journalLatestTurn}
+                    subagentRoster={props.subagentRoster}
+                    subagentView={shown}
+                    isVisible={isVisible}
+                    isWorking={false}
+                    expandSignal={props.expandSignal}
+                    structuredAttachments={props.structuredAttachments}
+                    runtimeContext={props.runtimeContext}
+                  />
+                )}
               </NativeChatWaitingAgentMailRowsContext>
             </NativeChatInSubagentSheet>
           </NativeChatSideChatForkPointContext>
@@ -228,5 +257,12 @@ export function NativeChatSubagentTranscripts({
       ) : null}
     </NativeChatToolRunWindowProvider>
   )
-  return <NativeChatMcpAppChatContext value={mcpAppChat}>{transcripts}</NativeChatMcpAppChatContext>
+  return (
+    <NativeChatReasoningTranslationProvider
+      target={translationTarget}
+      scopeKey={`${props.session.agent}:${props.session.sessionId ?? ''}`}
+    >
+      <NativeChatMcpAppChatContext value={mcpAppChat}>{transcripts}</NativeChatMcpAppChatContext>
+    </NativeChatReasoningTranslationProvider>
+  )
 }

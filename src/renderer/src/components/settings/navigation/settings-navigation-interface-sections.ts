@@ -4,6 +4,7 @@ import { getWorktreeCardStyleEntry } from '@/components/settings/appearance/appe
 import { getChatAppearanceSearchEntries } from '@/components/settings/appearance/chat/chat-appearance-search'
 import { getChatBehaviorSearchEntries } from '@/components/settings/chat/chat-behavior-search'
 import { getChatTurnActivitySearchEntries } from '@/components/settings/chat/chat-turn-activity-search'
+import { getReasoningTranslationSearchEntries } from '@/components/settings/chat/reasoning-translation-search'
 import { getChatNamingSearchEntry } from '@/components/settings/chat/chat-naming-search'
 import { getChatInlineVisualsSearchEntry } from '@/components/settings/chat/chat-inline-visuals-search'
 import { getChatLaunchSearchEntries } from '@/components/settings/chat/chat-launch-search'
@@ -71,6 +72,7 @@ export function buildInterfaceSettingsSections(
         getChatPermissionSearchEntry(typedChatPermissions),
         ...getChatAppearanceSearchEntries(t),
         ...getChatTurnActivitySearchEntries(t),
+        ...getReasoningTranslationSearchEntries(t),
         ...getChatBehaviorSearchEntries(t).filter(
           (entry) => hostQueuesMessages || entry.targetSectionId !== 'chat-queue-follow-ups'
         ),

@@ -132,6 +132,11 @@ const SESSION_GROUPS = [
     { streamingNames: ['nativeChat.subscribe'] }
   ),
   group(
+    ['reasoningTranslation.'],
+    async () =>
+      (await import('./reasoning-translation/reasoning-translation')).REASONING_TRANSLATION_METHODS
+  ),
+  group(
     [],
     async () =>
       (await import('./structured-sessions/catalog/structured-agent-session-agents'))
