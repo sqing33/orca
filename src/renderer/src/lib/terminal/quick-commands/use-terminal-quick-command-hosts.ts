@@ -34,6 +34,7 @@ export type TerminalQuickCommandMenuHost = {
   hostId: ExecutionHostId
   label: string
   repoCommands: TerminalQuickCommand[]
+  projectScriptCommands: TerminalQuickCommand[]
 }
 
 export type HostedTerminalQuickCommand = {

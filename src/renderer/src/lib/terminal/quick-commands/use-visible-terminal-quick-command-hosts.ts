@@ -10,13 +10,26 @@ import type {
   TerminalQuickCommandHost,
   TerminalQuickCommandMenuHost
 } from './use-terminal-quick-command-hosts'
+import { useProjectScriptQuickCommands } from './use-project-script-candidates'
 
 export function useVisibleTerminalQuickCommandHosts(
   hosts: TerminalQuickCommandHost[],
   executionHostId: ExecutionHostId,
-  repoId: string | null
+  repoId: string | null,
+  worktreeId?: string,
+  runtimeEnvironmentId: string | null = null
 ): TerminalQuickCommandMenuHost[] {
   const projection = useProjectHostSetupProjection()
+  const hostLabel = hosts.find((host) => host.hostId === executionHostId)?.label ?? ''
+  const projectScripts = useProjectScriptQuickCommands(
+    worktreeId ?? '',
+    runtimeEnvironmentId,
+    Boolean(worktreeId && repoId),
+    executionHostId,
+    hostLabel,
+    repoId
+  )
+  const projectScriptCommands = projectScripts.commands.map((entry) => entry.command)
   return useMemo(
     () =>
       hosts.map((host) => {
@@ -36,9 +49,10 @@ export function useVisibleTerminalQuickCommandHosts(
                 targetHostId: executionHostId,
                 targetRepoId: repoId
               })
-          )
+          ),
+          projectScriptCommands: host.hostId === executionHostId ? projectScriptCommands : []
         }
       }),
-    [hosts, executionHostId, repoId, projection.setups]
+    [hosts, executionHostId, repoId, projection.setups, projectScriptCommands]
   )
 }

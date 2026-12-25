@@ -71,9 +71,21 @@ function NativeChatQuickCommandsMenuItems({
     candidate ? (getIndexedReposById(repos, candidate)[0] ?? null) : null
   )
   const repoId = repo?.id ?? null
-  const { hosts, executionHostId, refreshRemoteHost, remoteHostLoadFailed, remoteHostPending } =
-    useTerminalQuickCommandHosts(worktreeId)
-  const visibleHosts = useVisibleTerminalQuickCommandHosts(hosts, executionHostId, repoId)
+  const {
+    hosts,
+    executionHostId,
+    executionEnvironmentId,
+    refreshRemoteHost,
+    remoteHostLoadFailed,
+    remoteHostPending
+  } = useTerminalQuickCommandHosts(worktreeId)
+  const visibleHosts = useVisibleTerminalQuickCommandHosts(
+    hosts,
+    executionHostId,
+    repoId,
+    worktreeId,
+    executionEnvironmentId
+  )
   useEffect(() => {
     refreshRemoteHost()
   }, [refreshRemoteHost])

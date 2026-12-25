@@ -85,6 +85,7 @@ export function useTerminalPaneContextActions(controller: TerminalPaneMountedCon
   })
   const {
     executionHostId: quickCommandExecutionHostId,
+    executionEnvironmentId: quickCommandExecutionEnvironmentId,
     hosts: quickCommandHosts,
     refreshRemoteHost: refreshQuickCommandRemoteHost,
     remoteHostLoadFailed: quickCommandHostLoadFailed,
@@ -93,7 +94,9 @@ export function useTerminalPaneContextActions(controller: TerminalPaneMountedCon
   const visibleQuickCommandHosts = useVisibleTerminalQuickCommandHosts(
     quickCommandHosts,
     quickCommandExecutionHostId,
-    quickCommandRepoId
+    quickCommandRepoId,
+    worktreeId,
+    quickCommandExecutionEnvironmentId
   )
   useEffect(() => {
     if (contextMenu.open) {

@@ -10,8 +10,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { TerminalQuickCommand } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { isTerminalAgentQuickCommand } from '../../../../../shared/terminal/quick-commands/terminal-quick-commands'
+import {
+  getTerminalQuickCommandBody,
+  isTerminalAgentQuickCommand
+} from '../../../../../shared/terminal/quick-commands/terminal-quick-commands'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
+import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   getHostedTerminalQuickCommandKey,
@@ -107,16 +111,39 @@ export function TerminalQuickCommandsSubmenu({
   onRun
 }: TerminalQuickCommandsSubmenuProps): React.JSX.Element {
   const t = useTranslate()
+  const confirm = useConfirmationDialog()
   const nonEmptyHosts = hosts.filter(
-    (host) => host.repoCommands.length > 0 || host.globalCommands.length > 0
+    (host) =>
+      host.repoCommands.length > 0 ||
+      host.globalCommands.length > 0 ||
+      host.projectScriptCommands.length > 0
   )
   const showHostOwnership = shouldShowTerminalQuickCommandHostOwnership(hosts)
   const singleHost = hosts[0]
+  const runCommand = (hostId: ExecutionHostId, command: TerminalQuickCommand): void => {
+    if (command.id.startsWith('project-script:')) {
+      void confirm({
+        title: t('terminal.quickCommands.projectScript.confirmTitle', 'Run this project script?'),
+        description: [
+          command.label,
+          getTerminalQuickCommandBody(command),
+          t(
+            'terminal.quickCommands.projectScript.confirmBody',
+            'This command comes from the repository scripts/ folder.'
+          )
+        ].join('\n'),
+        confirmLabel: t('terminal.quickCommands.projectScript.confirmLabel', 'Run script')
+      }).then((confirmed) => {
+        if (confirmed) {
+          onRun(command, getHostedTerminalQuickCommandKey(hostId, command.id))
+        }
+      })
+      return
+    }
+    onRun(command, getHostedTerminalQuickCommandKey(hostId, command.id))
+  }
   const renderCommand = (hostId: ExecutionHostId, command: TerminalQuickCommand) => (
-    <DropdownMenuItem
-      key={`${hostId}:${command.id}`}
-      onSelect={() => onRun(command, getHostedTerminalQuickCommandKey(hostId, command.id))}
-    >
+    <DropdownMenuItem key={`${hostId}:${command.id}`} onSelect={() => runCommand(hostId, command)}>
       {isTerminalAgentQuickCommand(command) ? (
         <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
           <AgentIcon agent={command.agent} size={14} />
@@ -150,6 +177,19 @@ export function TerminalQuickCommandsSubmenu({
               <div key={host.hostId}>
                 {index > 0 ? <DropdownMenuSeparator /> : null}
                 <DropdownMenuLabel className="truncate">{host.label}</DropdownMenuLabel>
+                {host.projectScriptCommands.length > 0 ? (
+                  <>
+                    <DropdownMenuLabel>
+                      {t(
+                        'terminal.quickCommands.projectScript.group',
+                        'Project scripts (scripts/)'
+                      )}
+                    </DropdownMenuLabel>
+                    {host.projectScriptCommands.map((command) =>
+                      renderCommand(host.hostId, command)
+                    )}
+                  </>
+                ) : null}
                 {[...host.repoCommands, ...host.globalCommands].map((command) =>
                   renderCommand(host.hostId, command)
                 )}
@@ -157,6 +197,19 @@ export function TerminalQuickCommandsSubmenu({
             ))
           ) : singleHost ? (
             <>
+              {singleHost.projectScriptCommands.length > 0 ? (
+                <>
+                  <DropdownMenuLabel>
+                    {t('terminal.quickCommands.projectScript.group', 'Project scripts (scripts/)')}
+                  </DropdownMenuLabel>
+                  {singleHost.projectScriptCommands.map((command) =>
+                    renderCommand(singleHost.hostId, command)
+                  )}
+                  {singleHost.repoCommands.length > 0 || singleHost.globalCommands.length > 0 ? (
+                    <DropdownMenuSeparator />
+                  ) : null}
+                </>
+              ) : null}
               {repoLabel && singleHost.repoCommands.length > 0 ? (
                 <DropdownMenuLabel className="truncate">{repoLabel}</DropdownMenuLabel>
               ) : null}
