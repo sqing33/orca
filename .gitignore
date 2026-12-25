@@ -49,6 +49,7 @@ package-lock.json
 .vscode/
 .idea/
 .serena/
+.omc/
 *.swp
 *.swo
 *~

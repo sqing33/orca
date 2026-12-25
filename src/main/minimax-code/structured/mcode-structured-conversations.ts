@@ -7,7 +7,7 @@ import {
 export const MCODE_CLI_CONVERSATIONS: StructuredAgentCliConversations = {
   transcriptImport: null,
   sessionHistory: {
-    rowAgents: [],
+    rowAgents: ['minimax-code'],
     resumeAgents: ['minimax-code'],
     rowSessionId: (link) => link.handle.nativeId,
     parseResumeArgs: (args) =>

@@ -22,6 +22,7 @@ import {
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
 import type { SessionEnvResolver } from './structured-session-env-resolver'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
+import { launchInstructionsResolver } from './structured-agent-launch-instructions'
 
 /** Where a launch's shared inputs come from. */
 export type StructuredAgentLaunchSources = {
@@ -49,6 +50,8 @@ export type StructuredAgentLaunchSources = {
     /** See `StructuredAgentDefinition.instructionsEachStart`. */
     eachStart: boolean
   ) => Promise<string | null>
+  /** Host-wide standing instructions appended after the session's own; absent adds none. */
+  resolveGlobalInstructions?: () => string | null
   /** Rereads the base environment after a lookup that started at `askedAt` found no program in
    *  it; absent never retries. */
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
@@ -200,19 +203,12 @@ async function composedPart<L>(
       readOnly ? null : ((await sources.prepareVisuals?.(record.sessionId)) ?? null)
     ),
     // A launch asks once; the section is the first call's.
-    instructions: (() => {
-      let read: Promise<string | null> | null = null
-      return (linkedSkills: string | null = null) =>
-        (read ??= (async () =>
-          sources.resolveInstructions
-            ? sources.resolveInstructions(
-                record,
-                await launchDirectory(),
-                linkedSkills,
-                definition.instructionsEachStart
-              )
-            : linkedSkills)())
-    })(),
+    instructions: launchInstructionsResolver({
+      sources,
+      record,
+      launchDirectory,
+      instructionsEachStart: definition.instructionsEachStart
+    }),
     // A read-only session gets none: Look around keeps every tool off.
     toolServers: once(async (relays: boolean = false) => {
       const cwd = await launchDirectory()
@@ -341,6 +337,9 @@ export function structuredAgentLaunchSources(
       : {}),
     ...(deps.resolveSessionInstructions
       ? { resolveInstructions: deps.resolveSessionInstructions }
+      : {}),
+    ...(deps.resolveGlobalInstructions
+      ? { resolveGlobalInstructions: deps.resolveGlobalInstructions }
       : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
     ...(deps.resolveSessionToolServers

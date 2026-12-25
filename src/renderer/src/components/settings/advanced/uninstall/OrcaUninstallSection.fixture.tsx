@@ -81,6 +81,11 @@ function makePlan(
       state: state('scripts'),
       detail: state('scripts') === 'kept-shared' ? 'Still used by codex.' : null
     },
+    instructionFiles: {
+      location: '~/projects/app/AGENTS.md',
+      state: state('instructions'),
+      detail: null
+    },
     hosts: hosts.map((kind) => makeHost(kind, state(`host:${kind}`))),
     terminalDaemon: {
       location: '~/Library/Application Support/orca/daemon',

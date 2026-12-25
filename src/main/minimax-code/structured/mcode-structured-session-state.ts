@@ -16,6 +16,8 @@ import type {
   StructuredAgentSessionAcquireInput,
   StructuredAgentSessionEndedEvent
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { McodeSessionDeps } from './mcode-structured-session-deps'
+export type { McodeSessionDeps } from './mcode-structured-session-deps'
 import type { StructuredAgentSessionProviderOpenResult } from '../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import { providerTimelineSink } from '../../native-chat/agent-session-timeline/provider-timeline-plan'
 import { JsonlRpcTimelineLane } from '../../jsonl-rpc/timeline-lane'
@@ -26,15 +28,14 @@ import type { McodeRelayedProcess } from '../relay/mcode-relay-launch'
 import { mcodeSessionKeptForQuit } from '../relay/mcode-relay-launch'
 import { McodeResumeCursor } from '../relay/mcode-resume-cursor'
 import { closeKeptMcodeSessionLocal } from '../relay/mcode-relay-reattach'
-import type { McodeSessionDeps } from './mcode-structured-session-adapter-deps'
 import type { McodeResolvedLaunch } from './mcode-structured-launch'
 import { McodeTimelineTranslator } from './mcode-structured-events'
 import { McodeProviderTurnWatcher } from './mcode-structured-provider-turns'
 import { McodePermissions } from './mcode-permissions'
+import { openMcodeSubagents, type McodeSubagents } from './mcode-subagents-session'
 import { mcodeExitFailure } from './mcode-structured-session-teardown'
 
 export type McodePermissionMode = 'ask' | 'full-access' | 'own'
-export type { McodeSessionDeps } from './mcode-structured-session-adapter-deps'
 
 export type McodeStreamHandleLike = {
   started: Promise<{ status: number }>
@@ -46,6 +47,7 @@ export class McodeSession {
   readonly lane: JsonlRpcTimelineLane
   readonly translator = new McodeTimelineTranslator()
   readonly permissions: McodePermissions
+  readonly subagents: McodeSubagents
   readonly options = new Map<string, string>()
   readonly startupFailure = Promise.withResolvers<never>()
   agentName = MCODE_DEFAULT_AGENT
@@ -111,6 +113,13 @@ export class McodeSession {
       }),
       deps.persistResumePoint
     )
+    this.subagents = openMcodeSubagents({
+      connection,
+      acquire: input,
+      deps: this.deps,
+      nativeSessionId: () => this.nativeSessionId,
+      lane: this.lane
+    })
     for (const [key, value] of Object.entries(input.options ?? {})) {
       if ((key === 'model' || key === 'effort') && typeof value === 'string') {
         this.options.set(key, value)
@@ -241,6 +250,7 @@ export class McodeSession {
         .catch(() => {})
     }
     this.permissions.close('agentEnded')
+    this.subagents.dispose(true)
     return this.connection.close(
       new Error(requested ? 'MiniMax Code closed' : 'MiniMax Code event sink failed')
     )
@@ -266,6 +276,7 @@ export class McodeSession {
       }
     }
     this.permissions.close('agentEnded')
+    this.subagents.dispose(true)
     try {
       this.lane.finalize({
         type: 'session.ended',

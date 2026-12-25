@@ -44,6 +44,7 @@ import {
   stillUsedByAgentsDetail
 } from './orca-uninstall-detail-copy'
 import { orcaUninstallErrorText as errorText } from './orca-uninstall-error-text'
+import { instructionFilesEntry, runInstructionFiles } from './orca-uninstall-instruction-files'
 
 /** What the desktop app supplies to the cleanup. */
 export type OrcaUninstallHost = {
@@ -111,6 +112,7 @@ export async function buildOrcaUninstallPlan(host: OrcaUninstallHost): Promise<O
     hookScripts: !scriptsMissing
       ? { location: collapseHomePath(scripts, host.homeDir), state: 'present', detail: null }
       : null,
+    instructionFiles: await instructionFilesEntry(host),
     hosts: await host.listHosts(),
     terminalDaemon: await terminalDaemonEntry(host),
     otherOrcaBuildName: host.identity.otherOrcaBuildName,
@@ -300,6 +302,8 @@ export async function runOrcaUninstallStep(
       return { ...plan, backgroundService: await runBackgroundService(plan, host) }
     case 'hook-scripts':
       return { ...plan, hookScripts: await runHookScripts(plan, host) }
+    case 'instruction-files':
+      return { ...plan, instructionFiles: await runInstructionFiles(plan.instructionFiles, host) }
     case 'ssh-hosts':
       return { ...plan, hosts: await runSshHosts(plan, host, filter) }
     case 'terminal-daemon':

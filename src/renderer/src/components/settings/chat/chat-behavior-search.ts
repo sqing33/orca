@@ -1,14 +1,14 @@
 import { translate } from '@/i18n/i18n'
 import { searchKeywords } from '../search/settings-search-keywords'
-import type { Translate } from '@/i18n/use-translate'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { NATIVE_CHAT_RESUME_SETTING_SECTION_ID } from './native-chat-resume-setting-target'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_SETTING_SECTION_ID } from './native-chat-usage-limit-continue-setting-target'
 import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
 import { getChatBehaviorCompactionEntries } from './chat-behavior-compaction-search'
+import { getChatGlobalInstructionsSearchEntry } from './chat-global-instructions-search'
 
-export const getChatBehaviorTitle = (t: Translate = translate): string =>
+export const getChatBehaviorTitle = (t: typeof translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
 
 export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
@@ -244,9 +244,10 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ['components.settings.nativeChat.shellEnvSearchPath', 'PATH'],
       ['components.settings.nativeChat.shellEnvSearchProxy', 'proxy']
     ])
-  }
+  },
+  globalInstructions: getChatGlobalInstructionsSearchEntry()
 }))
 
-export function getChatBehaviorSearchEntries(t?: Translate): SettingsSearchEntry[] {
+export function getChatBehaviorSearchEntries(t?: typeof translate): SettingsSearchEntry[] {
   return [{ title: getChatBehaviorTitle(t) }, ...Object.values(getChatBehaviorEntriesByKey())]
 }

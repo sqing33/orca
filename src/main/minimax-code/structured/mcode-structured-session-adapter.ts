@@ -41,6 +41,11 @@ import {
   type McodeRelayedProcess
 } from '../relay/mcode-relay-launch'
 import { mcodeSessionRelayOpenWork } from '../relay/mcode-relay-reattach'
+import {
+  cancelMcodeTurn,
+  mcodeBackgroundTaskStops,
+  stopMcodeBackgroundTasks
+} from './mcode-structured-session-cancel'
 
 export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, McodeSession>()
@@ -134,6 +139,9 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
         onLifecycle: this.deps.onLifecycle,
         ...(this.deps.persistResumePoint
           ? { persistResumePoint: this.deps.persistResumePoint }
+          : {}),
+        ...(this.deps.onChildWorkEvidence
+          ? { onChildWorkEvidence: this.deps.onChildWorkEvidence }
           : {})
       }
       session = new McodeSession(
@@ -212,23 +220,13 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
     )
   }
 
-  cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = async (input) => {
-    const session = this.sessions.get(input.sessionId)
-    if (!session || session.input.fence !== input.fence) {
-      return { cancelled: false }
-    }
-    const turnId = await (input.resolveLiveTurnId?.() ?? session.liveTurnId())
-    if (input.turnId !== undefined && input.turnId !== turnId) {
-      return { cancelled: false }
-    }
-    if (!turnId && !session.holdsDispatch()) {
-      return { cancelled: false }
-    }
-    await session.abortTurn()
-    return { cancelled: true, ...(turnId ? { turnId } : {}) }
-  }
+  cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = (input) =>
+    cancelMcodeTurn(this.sessions, input)
 
   supportsTurnInterrupt = (sessionId: string): boolean => this.sessions.has(sessionId)
+
+  backgroundTaskStops = mcodeBackgroundTaskStops(this.sessions)
+  stopBackgroundTasks = stopMcodeBackgroundTasks(this.sessions)
   awaitStoppedRequestEnd: NonNullable<StructuredAgentSessionAdapter['awaitStoppedRequestEnd']> = (
     id,
     at

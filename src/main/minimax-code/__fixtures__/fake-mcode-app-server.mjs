@@ -1,7 +1,10 @@
-// Scripted `mcode app-server --stdio` stand-in for transport and adapter tests.
+/**
+ * Scripted `mcode app-server --stdio` stand-in for transport and adapter tests.
+ */
 
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import readline from 'node:readline'
+import { createFakeSubagents } from './fake-mcode-subagents.mjs'
 
 const logFile = process.env.FAKE_MCODE_LOG
 const stateFile = process.env.FAKE_MCODE_STATE
@@ -22,6 +25,7 @@ let permissionsResolved = false
 let activeStream = null
 const eventStreamIds = []
 let nextRpcId = 0
+const subagents = createFakeSubagents()
 
 function log(entry) {
   if (logFile) {
@@ -161,6 +165,11 @@ function messageStream(frame, sessionId, body) {
           turn_id: turnId
         }
       })
+      return
+    }
+    if (content.includes('SPAWN')) {
+      subagents.spawn(emit, sessionId, turnId, content)
+      done('finished')
       return
     }
     const needsPermission = scenario === 'permission' && !permissionsResolved
@@ -396,10 +405,49 @@ function handleFrame(frame) {
   }
   if (method === 'GET' && /^\/session\/[^/]+$/.test(path)) {
     const sessionId = decodeURIComponent(path.split('/')[2])
+    if (subagents.children.has(sessionId)) {
+      return respondJson(frame, {
+        session: {
+          session_id: sessionId,
+          agent_name: 'explore',
+          status: { status_type: subagents.statusType(sessionId) },
+          parent_session_id: subagents.children.get(sessionId).parentSessionId
+        }
+      })
+    }
     if (!sessions.has(sessionId)) {
       return respondJson(frame, { error: 'not found' }, 404)
     }
     return respondJson(frame, sessionRow(sessionId, sessions.get(sessionId).workspace))
+  }
+  if (method === 'GET' && /^\/session\/[^/]+\/message(\?.*)?$/.test(path)) {
+    const clean = path.split('?')[0]
+    const sessionId = decodeURIComponent(clean.split('/')[2])
+    const messages = subagents.messages(sessionId)
+    if (!messages) {
+      return respondJson(frame, { error: 'not found' }, 404)
+    }
+    return respondJson(frame, { messages, has_more: false })
+  }
+  if (method === 'POST' && /^\/session\/[^/]+\/background-tasks\/[^/]+\/stop$/.test(path)) {
+    const parts = path.split('/')
+    const sessionId = decodeURIComponent(parts[2])
+    const taskId = decodeURIComponent(parts[5])
+    const entry = [...subagents.children.entries()].find(
+      ([, child]) => child.parentSessionId === sessionId && child.taskId === taskId
+    )
+    if (!entry) {
+      return respondJson(frame, { error: 'not found' }, 404)
+    }
+    entry[1].stopped = true
+    return respondJson(frame, {
+      task: {
+        task_id: taskId,
+        owner_session_id: sessionId,
+        display_name: entry[1].description,
+        status: 'canceled'
+      }
+    })
   }
   if (method === 'POST' && /^\/session\/[^/]+\/message$/.test(path)) {
     const sessionId = decodeURIComponent(path.split('/')[2])
@@ -410,7 +458,12 @@ function handleFrame(frame) {
     return resumeBackgroundStream(frame, sessionId)
   }
   if (method === 'POST' && /^\/session\/[^/]+\/abort$/.test(path)) {
-    if (activeStream) {
+    const aborted = decodeURIComponent(path.split('/')[2])
+    const child = subagents.children.get(aborted)
+    if (child) {
+      child.stopped = true
+    }
+    if (activeStream && activeStream.sessionId === aborted) {
       activeStream.done('aborted')
     }
     return respondJson(frame, { success: true })

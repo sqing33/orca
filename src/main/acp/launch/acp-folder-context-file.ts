@@ -17,6 +17,10 @@ import { isHardLinkUnsupported } from '../../filesystem/hard-link-unsupported-er
 import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
 import { errnoCodeOrUnknown } from '../../../shared/errors/errno-code'
 import { realFolderUnderRoot } from '../../filesystem/real-folder-under-root'
+import {
+  registerInstructionFile,
+  unregisterInstructionFile
+} from '../../agent-instructions/instruction-file-ledger'
 
 const header = (agentName: string) =>
   `<!-- Orca writes this file for ${agentName} chats in this folder; edits are replaced. -->`
@@ -98,7 +102,7 @@ export async function writeFolderContextFile(
     return false
   }
   const target = join(realCwd, path)
-  return replaceWhileUnchanged(
+  const written = await replaceWhileUnchanged(
     target,
     async () => {
       const info = await lstat(target).catch(() => null)
@@ -111,6 +115,10 @@ export async function writeFolderContextFile(
     },
     (existing) => ({ text: withOrcaText(existing, text, agentName), mode: PRIVATE_MODE })
   )
+  if (written) {
+    await registerInstructionFile({ cwd: realCwd, path, agent: agentName })
+  }
+  return written
 }
 
 async function readContextFile(target: string, mode: number): Promise<ContextFile | undefined> {
@@ -121,22 +129,48 @@ async function readContextFile(target: string, mode: number): Promise<ContextFil
 /** Takes Orca's text back out of `cwd`'s `path`: deletes a file Orca wrote for `agentName`, or
  *  removes only Orca's block from a file the user wrote, giving it back its bytes and mode. A save
  *  that dropped the block gets `modeBefore`. A symlink, or a file that cannot be read as UTF-8,
- *  stays. */
+ *  stays. False when the file could not be cleaned. */
 export async function removeFolderContextFile(
   cwd: string,
   path: string,
   agentName: string,
   modeBefore?: number
-): Promise<void> {
-  const target = join(await realpath(cwd).catch(() => cwd), path)
-  await replaceWhileUnchanged(
+): Promise<boolean> {
+  const realCwd = await realpath(cwd).catch(() => cwd)
+  const target = join(realCwd, path)
+  const info = await lstat(target).catch(() => null)
+  if (!info) {
+    return true
+  }
+  if (info.isSymbolicLink()) {
+    return false
+  }
+  const removed = await replaceWhileUnchanged(
     target,
     async () => {
-      const info = await lstat(target).catch(() => null)
-      return info?.isFile() ? readContextFile(target, info.mode) : undefined
+      const current = await lstat(target).catch(() => null)
+      return current?.isFile() ? readContextFile(target, current.mode) : undefined
     },
     (existing) => (existing === null ? undefined : withoutOrcaText(existing, agentName, modeBefore))
   )
+  if (!removed) {
+    return false
+  }
+  const after = await lstat(target).catch(() => null)
+  if (!after) {
+    await unregisterInstructionFile({ cwd: realCwd, path, agent: agentName })
+    return true
+  }
+  const left = await readUtf8(target).catch(() => undefined)
+  const clean = left !== undefined && !hasOrcaBlock(left) && !left.startsWith(header(agentName))
+  if (clean) {
+    await unregisterInstructionFile({ cwd: realCwd, path, agent: agentName })
+  }
+  return clean
+}
+
+function hasOrcaBlock(text: string | undefined): boolean {
+  return text !== undefined && orcaBlockRange(text) !== null
 }
 
 /** Orca's own file goes whole (null). From a file the user wrote only Orca's block goes, with the

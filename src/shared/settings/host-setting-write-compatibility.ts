@@ -15,6 +15,7 @@ export const HOST_SETTINGS_WRITABLE_WHEN_REPORTED: ReadonlySet<string> =
     'nativeChatIdleStopMinutes',
     'nativeChatInheritShellEnvironment',
     'nativeChatShellEnvironmentVariables',
+    'agentGlobalInstructions',
     'agentDefaultSurface',
     'terminalThemeDark',
     'terminalThemeLight',

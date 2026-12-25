@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Folder, Server, SquareTerminal, Terminal } from 'lucide-react'
+import { FileText, Folder, Server, SquareTerminal, Terminal } from 'lucide-react'
 import { Trans } from 'react-i18next'
 import type {
   OrcaUninstallAgentEntry,
@@ -304,6 +304,17 @@ export function OrcaUninstallRows({ model }: { model: RowsModel }): React.JSX.El
             components={{ cmd: <code className="font-mono text-xs" /> }}
           />
         }
+        mono={false}
+      />
+      <SimpleStepRow
+        model={model}
+        step="instruction-files"
+        entry={plan.instructionFiles}
+        icon={<FileText className="size-3.5" />}
+        label={t(
+          'settings.uninstall.rows.instructionFiles',
+          'Orca instructions in workspace files'
+        )}
         mono={false}
       />
       <SimpleStepRow

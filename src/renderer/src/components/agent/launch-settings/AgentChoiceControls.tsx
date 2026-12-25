@@ -164,8 +164,11 @@ export function AgentChoiceFields({
     if (!live || row.option.id !== 'effort') {
       return [row]
     }
-    // A listed model with no reasoning levels gets no effort menu.
-    return effortKind ? [{ ...row, option: { ...row.option, kind: effortKind } }] : []
+    // No model picked yet: keep the static levels so the choice still shows before one is chosen.
+    if (!effortKind) {
+      return selected?.model ? [] : [row]
+    }
+    return [{ ...row, option: { ...row.option, kind: effortKind } }]
   })
   const defaultLabel = t('settings.sourceControl.actionModel.effortDefault', 'Default')
   return (

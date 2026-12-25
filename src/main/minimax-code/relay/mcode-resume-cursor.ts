@@ -1,6 +1,6 @@
 import type { AgentSessionProviderHandle } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { asRecord, asString } from '../app-server/protocol'
-import type { McodeResumePointSaver } from '../structured/mcode-structured-session-adapter-deps'
+import type { McodeResumePointSaver } from '../structured/mcode-structured-session-deps'
 
 /** Tracks the latest committed message id as mcode's durable `/resume` anchor across restarts. */
 export class McodeResumeCursor {

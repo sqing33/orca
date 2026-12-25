@@ -74,6 +74,16 @@ function parseChoice(value: unknown): AgentSessionOptionChoice | null {
   return { value: choice, label, ...(description ? { description } : {}) }
 }
 
+function parseModelChannel(value: unknown): AgentSessionModelOption['channel'] {
+  const row = asRecord(value)
+  const id = text(row?.id)
+  if (!row || !id) {
+    return undefined
+  }
+  const label = text(row.label)
+  return { id, ...(label ? { label } : {}) }
+}
+
 function parseModel(value: unknown): AgentSessionModelOption | null {
   const row = asRecord(value)
   const id = text(row?.id)
@@ -93,9 +103,11 @@ function parseModel(value: unknown): AgentSessionModelOption | null {
   const description = text(row.description)
   const defaultEffort = text(row.defaultEffort)
   const resolvedModel = text(row.resolvedModel)
+  const channel = parseModelChannel(row.channel)
   return {
     id,
     label,
+    ...(channel ? { channel } : {}),
     ...(resolvedModel ? { resolvedModel } : {}),
     ...(row.effortsKnown === false ? { effortsKnown: false as const } : {}),
     ...(description ? { description } : {}),

@@ -1,6 +1,11 @@
 import type { AgentSessionOptionChoice } from '../../agent-session-wire'
 
+/** A provider channel rows are grouped under (MiniMax Code's `provider_id`). */
+export type AgentSessionModelChannel = { id: string; label?: string }
+
 export type AgentSessionModelOption = {
+  /** Provider channel this row belongs to; model pickers split channels into tabs. */
+  channel?: AgentSessionModelChannel
   resolvedModel?: string | null
   effortsKnown?: false
   id: string

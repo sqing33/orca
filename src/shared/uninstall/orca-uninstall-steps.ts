@@ -18,6 +18,8 @@ export function getOrcaUninstallStepStates(
       return plan.backgroundService ? [plan.backgroundService.state] : []
     case 'hook-scripts':
       return plan.hookScripts ? [plan.hookScripts.state] : []
+    case 'instruction-files':
+      return plan.instructionFiles ? [plan.instructionFiles.state] : []
     case 'ssh-hosts':
       return plan.hosts.map((entry) => entry.state)
     case 'terminal-daemon':
@@ -46,6 +48,8 @@ export function markOrcaUninstallStepFailed(
       return { ...plan, backgroundService: plan.backgroundService && fail(plan.backgroundService) }
     case 'hook-scripts':
       return { ...plan, hookScripts: plan.hookScripts && fail(plan.hookScripts) }
+    case 'instruction-files':
+      return { ...plan, instructionFiles: plan.instructionFiles && fail(plan.instructionFiles) }
     case 'ssh-hosts':
       return { ...plan, hosts: failListed(plan.hosts, (entry) => entry.hostId) }
     case 'terminal-daemon':

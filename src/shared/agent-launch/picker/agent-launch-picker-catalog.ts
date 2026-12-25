@@ -187,6 +187,7 @@ export function agentPickerUsesComposerModelMenu(
 export function agentPickerModelFromCatalogModel(model: CatalogModel): AgentPickerModel {
   return {
     id: model.id,
+    ...(model.channel ? { channel: model.channel } : {}),
     label: model.label,
     description: model.description,
     isDefault: model.isDefault === true,

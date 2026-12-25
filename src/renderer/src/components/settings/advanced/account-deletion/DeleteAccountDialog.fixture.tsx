@@ -62,6 +62,7 @@ const UNINSTALL_PREVIEW_MODEL: OrcaUninstallModel = {
     },
     backgroundService: null,
     hookScripts: null,
+    instructionFiles: null,
     hosts: [],
     terminalDaemon: {
       location: '~/Library/Application Support/orca/daemon',

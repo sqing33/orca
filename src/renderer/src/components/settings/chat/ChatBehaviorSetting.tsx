@@ -9,7 +9,7 @@ import {
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { ChatPermissionSetting } from './ChatPermissionSetting'
-import { NativeChatShellEnvironmentSetting } from './NativeChatShellEnvironmentSetting'
+import { ChatBehaviorHostSettings } from './ChatBehaviorHostSettings'
 import { NativeChatIdleStopSetting } from './NativeChatIdleStopSetting'
 import { NativeChatSendShortcutSetting } from './NativeChatSendShortcutSetting'
 import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
@@ -81,7 +81,8 @@ export function ChatBehaviorSetting({
     entries.composerDetails,
     entries.continueInTerminalButton,
     entries.promptSuggestions,
-    entries.shellEnvironment
+    entries.shellEnvironment,
+    entries.globalInstructions
   ]
   if (!forceVisible && !matchesSettingsSearch(query, rows)) {
     return null
@@ -388,18 +389,13 @@ export function ChatBehaviorSetting({
           description={entries.promptSuggestions.description}
         />
       </SearchableSetting>
-      <SearchableSetting
-        {...entries.shellEnvironment}
-        id={entries.shellEnvironment.targetSectionId}
+      <ChatBehaviorHostSettings
+        entries={entries}
+        settings={settings}
+        updateSettings={updateSettings}
+        hostScope={hostScope}
         forceVisible={forceVisible}
-        className="max-w-none"
-      >
-        <NativeChatShellEnvironmentSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
-      </SearchableSetting>
+      />
     </SettingsGroup>
   )
 }

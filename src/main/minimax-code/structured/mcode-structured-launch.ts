@@ -26,7 +26,9 @@ import {
   type AgentSessionProviderHandleLink
 } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { linkedSkillsSection } from '../../native-chat/native-chat-skill-roots'
 import { MCODE_MINIMUM_VERSIONS } from '../app-server/protocol'
+import { deliverMcodeInstructions } from './mcode-instructions'
 
 export type McodeRegion = 'cn' | 'global'
 
@@ -148,6 +150,12 @@ export function mcodeLaunchPart(
       throw AgentCliInstallationError.tooOld('minimax-code', launchVersion)
     }
     const previous = agentSessionProviderHandleChainHead(record.providerHandleChain)
+    const instructions = await basis.instructions(
+      linkedSkillsSection((await basis.linkedSkills()).projects, [])
+    )
+    if (instructions) {
+      await deliverMcodeInstructions(cwd, instructions)
+    }
     const resumeSessionId =
       previous?.handle.transport === 'mcode-app-server' &&
       previous.handle.agent === 'minimax-code' &&

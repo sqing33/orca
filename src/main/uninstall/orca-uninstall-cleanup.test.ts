@@ -29,6 +29,7 @@ const empty: OrcaUninstallPlan = {
   backgroundService: null,
   cliCommand: null,
   hookScripts: null,
+  instructionFiles: null,
   terminalDaemon: null
 }
 

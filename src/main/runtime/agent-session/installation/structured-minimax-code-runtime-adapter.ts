@@ -27,6 +27,8 @@ export function createMinimaxCodeAdapter(
       mcodeLaunchPart()
     ),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
+    onChildWorkEvidence: (sessionId, evidence, producer) =>
+      context.host()?.publishChildWorkEvidence(sessionId, evidence, producer),
     logger: deps.logger,
     keptWork: async (sessionId) => {
       const work = await context.host()?.currentWork(sessionId)
