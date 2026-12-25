@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useId, useState } from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import type { ReasoningTranslationProviderStatus } from '../../../../../shared/reasoning-translation/types'
+import type {
+  ReasoningTranslationEngine,
+  ReasoningTranslationProviderStatus
+} from '../../../../../shared/reasoning-translation/types'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
+import { SettingsGroupDisclosure } from '../section-layout/SettingsGroupDisclosure'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
+import { matchesSettingsSearch } from '../search/settings-search'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { getHostSettingUnsupportedNote } from '../host-scope/use-host-setting'
 import { notifyReasoningTranslationConfigChanged } from '../../native-chat/messages/reasoning/translation/reasoning-translation-config-events'
@@ -23,15 +29,18 @@ function errorText(error: unknown): string {
 export function ReasoningTranslationProviderSetting({
   hostScope,
   hostLabel,
+  engine,
   disabled,
   forceVisible
 }: {
   hostScope: SettingsHostScope
   hostLabel: string
+  engine: ReasoningTranslationEngine | null
   disabled: boolean
   forceVisible: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const query = useAppStoreKey('settingsSearchQuery')
   const entries = getReasoningTranslationEntriesByKey()
   const labelId = useId()
   const environmentId =
@@ -43,6 +52,19 @@ export function ReasoningTranslationProviderSetting({
         : ({ kind: 'environment', environmentId } as const),
     [environmentId]
   )
+  const [expanded, setExpanded] = useState(engine === 'openaiCompatible')
+  const providerSearchActive =
+    query.trim().length > 0 &&
+    matchesSettingsSearch(query, [
+      entries.providerBaseUrl,
+      entries.providerModel,
+      entries.providerKey
+    ])
+  useEffect(() => {
+    if (engine !== null) {
+      setExpanded(engine === 'openaiCompatible')
+    }
+  }, [engine])
   const [provider, setProvider] = useState<ProviderStatus>({ state: 'loading' })
   const [baseUrl, setBaseUrl] = useState('')
   const [model, setModel] = useState('')
@@ -130,7 +152,15 @@ export function ReasoningTranslationProviderSetting({
   }
 
   return (
-    <>
+    <SettingsGroupDisclosure
+      label={t(
+        'components.settings.nativeChat.reasoningTranslationProviderDisclosureTitle',
+        'Model configuration'
+      )}
+      open={expanded}
+      onOpenChange={setExpanded}
+      forceOpen={forceVisible || providerSearchActive}
+    >
       <SearchableSetting
         {...entries.providerBaseUrl}
         id={entries.providerBaseUrl.targetSectionId}
@@ -260,6 +290,6 @@ export function ReasoningTranslationProviderSetting({
           }
         />
       </SearchableSetting>
-    </>
+    </SettingsGroupDisclosure>
   )
 }

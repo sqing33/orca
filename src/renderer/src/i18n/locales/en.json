@@ -26229,7 +26229,8 @@
         "reasoningTranslationProviderModelTitle": "Provider model",
         "reasoningTranslationProviderModelCopy": "Model name the translation endpoint expects.",
         "reasoningTranslationProviderKeyTitle": "Provider API key",
-        "reasoningTranslationProviderKeyCopy": "Optional key for the configured endpoint. Saved on this host; never shown again."
+        "reasoningTranslationProviderKeyCopy": "Optional key for the configured endpoint. Saved on this host; never shown again.",
+        "reasoningTranslationProviderDisclosureTitle": "Model configuration"
       },
       "voice": {
         "dictationLanguage": {

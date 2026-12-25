@@ -15,11 +15,16 @@ import {
   REASONING_TRANSLATION_ENGINES,
   REASONING_TRANSLATION_TARGET_SETTINGS,
   REASONING_TRANSLATION_TIMINGS,
+  type ReasoningTranslationEngine,
   type ReasoningTranslationTargetSetting
 } from '../../../../../shared/reasoning-translation/types'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
+import {
+  SettingsRow,
+  SettingsSegmentedControl,
+  SettingsSwitchRow
+} from '../form-controls/SettingsFormControls'
 import { matchesSettingsSearch } from '../search/settings-search'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import {
@@ -283,40 +288,32 @@ export function ReasoningTranslationSetting({
           labelId={`${labelId}-engine`}
           setting="reasoningTranslationEngine"
           control={
-            <Select
-              value={engineValue ?? ''}
-              disabled={controlsDisabled || engineValue === null}
-              onValueChange={(value) => {
-                if (value === 'google' || value === 'openaiCompatible') {
-                  updateEngine(value)
-                }
-              }}
-            >
-              <SelectTrigger size="sm" className="min-w-40" aria-labelledby={`${labelId}-engine`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {REASONING_TRANSLATION_ENGINES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {value === 'google'
-                      ? t(
-                          'components.settings.nativeChat.reasoningTranslationEngineGoogle',
-                          'Google (free, no key)'
-                        )
-                      : t(
-                          'components.settings.nativeChat.reasoningTranslationEngineProvider',
-                          'OpenAI-compatible endpoint'
-                        )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SettingsSegmentedControl<ReasoningTranslationEngine>
+              value={engineValue ?? 'google'}
+              onChange={updateEngine}
+              ariaLabelledBy={`${labelId}-engine`}
+              options={REASONING_TRANSLATION_ENGINES.map((value) => ({
+                value,
+                disabled: controlsDisabled || engineValue === null,
+                label:
+                  value === 'google'
+                    ? t(
+                        'components.settings.nativeChat.reasoningTranslationEngineGoogle',
+                        'Google (free, no key)'
+                      )
+                    : t(
+                        'components.settings.nativeChat.reasoningTranslationEngineProvider',
+                        'OpenAI-compatible endpoint'
+                      )
+              }))}
+            />
           }
         />
       </SearchableSetting>
       <ReasoningTranslationProviderSetting
         hostScope={hostScope}
         hostLabel={hostLabel}
+        engine={engineValue}
         disabled={controlsDisabled}
         forceVisible={forceVisible}
       />

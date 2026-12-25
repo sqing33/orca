@@ -26025,7 +26025,8 @@
         "reasoningTranslationProviderModelTitle": "Modèle du fournisseur",
         "reasoningTranslationProviderModelCopy": "Nom du modèle attendu par le point de terminaison de traduction.",
         "reasoningTranslationProviderKeyTitle": "Clé API du fournisseur",
-        "reasoningTranslationProviderKeyCopy": "Clé facultative pour le point de terminaison configuré. Enregistrée sur cet hôte, elle n’est plus jamais affichée."
+        "reasoningTranslationProviderKeyCopy": "Clé facultative pour le point de terminaison configuré. Enregistrée sur cet hôte, elle n’est plus jamais affichée.",
+        "reasoningTranslationProviderDisclosureTitle": "Configuration du modèle"
       },
       "voice": {
         "dictationLanguage": {

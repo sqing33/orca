@@ -26057,7 +26057,8 @@
         "reasoningTranslationProviderModelTitle": "Anbietermodell",
         "reasoningTranslationProviderModelCopy": "Modellname, den der Übersetzungsendpunkt erwartet.",
         "reasoningTranslationProviderKeyTitle": "Anbieter-API-Schlüssel",
-        "reasoningTranslationProviderKeyCopy": "Optionaler Schlüssel für den konfigurierten Endpunkt. Wird auf diesem Host gespeichert und nie wieder angezeigt."
+        "reasoningTranslationProviderKeyCopy": "Optionaler Schlüssel für den konfigurierten Endpunkt. Wird auf diesem Host gespeichert und nie wieder angezeigt.",
+        "reasoningTranslationProviderDisclosureTitle": "Modellkonfiguration"
       },
       "voice": {
         "dictationLanguage": {

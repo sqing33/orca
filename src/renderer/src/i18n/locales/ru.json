@@ -27168,7 +27168,8 @@
         "reasoningTranslationProviderModelTitle": "Модель провайдера",
         "reasoningTranslationProviderModelCopy": "Имя модели, которое ожидает эндпоинт перевода.",
         "reasoningTranslationProviderKeyTitle": "API-ключ провайдера",
-        "reasoningTranslationProviderKeyCopy": "Необязательный ключ для настроенного эндпоинта. Сохраняется на этом хосте и больше не показывается."
+        "reasoningTranslationProviderKeyCopy": "Необязательный ключ для настроенного эндпоинта. Сохраняется на этом хосте и больше не показывается.",
+        "reasoningTranslationProviderDisclosureTitle": "Конфигурация модели"
       },
       "voice": {
         "dictationLanguage": {

@@ -24938,7 +24938,8 @@
         "reasoningTranslationProviderModelTitle": "プロバイダーのモデル",
         "reasoningTranslationProviderModelCopy": "翻訳エンドポイントが使用するモデル名です。",
         "reasoningTranslationProviderKeyTitle": "プロバイダーの API キー",
-        "reasoningTranslationProviderKeyCopy": "設定済みエンドポイント用の任意のキーです。このホストに保存され、二度と表示されません。"
+        "reasoningTranslationProviderKeyCopy": "設定済みエンドポイント用の任意のキーです。このホストに保存され、二度と表示されません。",
+        "reasoningTranslationProviderDisclosureTitle": "モデル設定"
       },
       "voice": {
         "dictationLanguage": {

@@ -27373,7 +27373,8 @@
         "reasoningTranslationProviderModelTitle": "Modelo do provedor",
         "reasoningTranslationProviderModelCopy": "Nome do modelo esperado pelo endpoint de tradução.",
         "reasoningTranslationProviderKeyTitle": "Chave de API do provedor",
-        "reasoningTranslationProviderKeyCopy": "Chave opcional para o endpoint configurado. Salva neste host; nunca é exibida novamente."
+        "reasoningTranslationProviderKeyCopy": "Chave opcional para o endpoint configurado. Salva neste host; nunca é exibida novamente.",
+        "reasoningTranslationProviderDisclosureTitle": "Configuração do modelo"
       },
       "voice": {
         "dictationLanguage": {

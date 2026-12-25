@@ -26060,7 +26060,8 @@
         "reasoningTranslationProviderModelTitle": "Sağlayıcı modeli",
         "reasoningTranslationProviderModelCopy": "Çeviri uç noktasının beklediği model adı.",
         "reasoningTranslationProviderKeyTitle": "Sağlayıcı API anahtarı",
-        "reasoningTranslationProviderKeyCopy": "Yapılandırılmış uç nokta için isteğe bağlı anahtar. Bu ana makinede saklanır ve bir daha gösterilmez."
+        "reasoningTranslationProviderKeyCopy": "Yapılandırılmış uç nokta için isteğe bağlı anahtar. Bu ana makinede saklanır ve bir daha gösterilmez.",
+        "reasoningTranslationProviderDisclosureTitle": "Model yapılandırması"
       },
       "voice": {
         "dictationLanguage": {

@@ -25178,7 +25178,8 @@
         "reasoningTranslationProviderModelTitle": "Modelo del proveedor",
         "reasoningTranslationProviderModelCopy": "Nombre del modelo que espera el punto de conexión de traducción.",
         "reasoningTranslationProviderKeyTitle": "Clave de API del proveedor",
-        "reasoningTranslationProviderKeyCopy": "Clave opcional para el punto de conexión configurado. Se guarda en este host y no se vuelve a mostrar."
+        "reasoningTranslationProviderKeyCopy": "Clave opcional para el punto de conexión configurado. Se guarda en este host y no se vuelve a mostrar.",
+        "reasoningTranslationProviderDisclosureTitle": "Configuración del modelo"
       },
       "TerminalInteraction": {
         "copyTrimsGutterDescription": "Elimina solo los espacios iniciales compartidos por todas las líneas seleccionadas.",

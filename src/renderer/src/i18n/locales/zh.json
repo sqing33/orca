@@ -25085,7 +25085,8 @@
         "reasoningTranslationProviderModelTitle": "服务商模型",
         "reasoningTranslationProviderModelCopy": "翻译端点使用的模型名称。",
         "reasoningTranslationProviderKeyTitle": "服务商 API 密钥",
-        "reasoningTranslationProviderKeyCopy": "已配置端点的可选密钥。保存在此主机上，之后不会再次显示。"
+        "reasoningTranslationProviderKeyCopy": "已配置端点的可选密钥。保存在此主机上，之后不会再次显示。",
+        "reasoningTranslationProviderDisclosureTitle": "模型配置"
       },
       "voice": {
         "dictationLanguage": {

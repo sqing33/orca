@@ -26180,7 +26180,8 @@
         "reasoningTranslationProviderModelTitle": "供應商模型",
         "reasoningTranslationProviderModelCopy": "翻譯端點預期的模型名稱。",
         "reasoningTranslationProviderKeyTitle": "供應商 API 金鑰",
-        "reasoningTranslationProviderKeyCopy": "已設定端點的可選金鑰。儲存在此主機上，之後不會再顯示。"
+        "reasoningTranslationProviderKeyCopy": "已設定端點的可選金鑰。儲存在此主機上，之後不會再顯示。",
+        "reasoningTranslationProviderDisclosureTitle": "模型設定"
       },
       "voice": {
         "dictationLanguage": {

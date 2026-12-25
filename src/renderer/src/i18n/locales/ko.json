@@ -24938,7 +24938,8 @@
         "reasoningTranslationProviderModelTitle": "공급자 모델",
         "reasoningTranslationProviderModelCopy": "번역 엔드포인트가 기대하는 모델 이름입니다.",
         "reasoningTranslationProviderKeyTitle": "공급자 API 키",
-        "reasoningTranslationProviderKeyCopy": "구성된 엔드포인트용 선택적 키입니다. 이 호스트에 저장되며 다시 표시되지 않습니다."
+        "reasoningTranslationProviderKeyCopy": "구성된 엔드포인트용 선택적 키입니다. 이 호스트에 저장되며 다시 표시되지 않습니다.",
+        "reasoningTranslationProviderDisclosureTitle": "모델 설정"
       },
       "voice": {
         "dictationLanguage": {
