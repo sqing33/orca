@@ -26612,6 +26612,13 @@
           "budgetLimited": "лимит исчерпан",
           "complete": "достигнута"
         }
+      },
+      "reasoningTranslation": {
+        "failed": "Не удалось перевести. Показан оригинал.",
+        "retry": "Повторить",
+        "translating": "Перевод…",
+        "showTranslation": "Показать перевод",
+        "showOriginal": "Показать оригинал"
       }
     },
     "tab": {
@@ -27120,7 +27127,48 @@
         "bareGitHubReferencesSearchPreview": "предпросмотр",
         "promptSuggestionsPredictorDisabledNote": "Агент {{agent}} отключён. Дополнительные подсказки приостановлены, пока вы снова не включите его или не выберете другого агента для подсказок.",
         "promptSuggestionsPredictorDisabledRemoteNote": "Агент {{agent}} отключён на {{host}}. Дополнительные подсказки приостановлены, пока вы снова не включите его или не выберете другого агента для подсказок.",
-        "promptSuggestionsSearchAgents": "ACP Antigravity OpenCode Grok"
+        "promptSuggestionsSearchAgents": "ACP Antigravity OpenCode Grok",
+        "reasoningTranslationProviderConfigured": "Настроено на этом хосте",
+        "reasoningTranslationProviderPlaintext": "Связка ключей хоста недоступна; сохранённый ключ хранится без шифрования.",
+        "reasoningTranslationProviderKeySaved": "Ключ сохранён на этом хосте",
+        "reasoningTranslationProviderKeyPlaceholderSaved": "Оставьте пустым, чтобы сохранить текущий ключ",
+        "reasoningTranslationProviderKeyPlaceholder": "API-ключ (необязательно)",
+        "reasoningTranslationProviderSave": "Сохранить",
+        "reasoningTranslationProviderClear": "Очистить",
+        "reasoningTranslationUseUiLanguage": "Использовать язык приложения",
+        "reasoningTranslationDisplayReplace": "Только перевод",
+        "reasoningTranslationDisplayBelow": "Перевод над оригиналом",
+        "reasoningTranslationDisplaySideBySide": "Рядом",
+        "reasoningTranslationDisplayToggle": "Перевод с переключателем",
+        "reasoningTranslationTimingStreaming": "Пока рассуждения поступают",
+        "reasoningTranslationTimingSettled": "После завершения рассуждений",
+        "reasoningTranslationEngineGoogleCopy": "Текст рассуждений отправляется в бесплатный эндпоинт перевода Google.",
+        "reasoningTranslationEngineProviderCopy": "Текст рассуждений отправляется в настроенный эндпоинт, совместимый с OpenAI.",
+        "reasoningTranslationEngineGoogle": "Google (бесплатно, без ключа)",
+        "reasoningTranslationEngineProvider": "Эндпоинт, совместимый с OpenAI",
+        "reasoningTranslationPrivacy": "Код, пути, URL и команды остаются на этом хосте; учётные данные скрываются перед отправкой текста. Для конфиденциальных рассуждений лучше использовать локальный эндпоинт.",
+        "reasoningTranslationTitle": "Перевод рассуждений",
+        "reasoningTranslationEnabledTitle": "Переводить рассуждения",
+        "reasoningTranslationEnabledCopy": "Переводит блоки рассуждений агента для отображения. При выключенном параметре запросы не отправляются.",
+        "reasoningTranslationSearchReasoning": "рассуждения",
+        "reasoningTranslationSearchThinking": "размышления",
+        "reasoningTranslationLanguageTitle": "Целевой язык",
+        "reasoningTranslationLanguageCopy": "Язык, на котором отображаются переведённые рассуждения.",
+        "reasoningTranslationSearchLanguage": "язык",
+        "reasoningTranslationDisplayTitle": "Расположение перевода",
+        "reasoningTranslationDisplayCopy": "Как переведённый блок рассуждений отображается рядом с оригиналом.",
+        "reasoningTranslationTimingTitle": "Время перевода",
+        "reasoningTranslationTimingCopy": "Переводить по мере поступления рассуждений или после завершения.",
+        "reasoningTranslationEngineTitle": "Сервис перевода",
+        "reasoningTranslationEngineCopy": "Какой сервис переводит текст рассуждений.",
+        "reasoningTranslationSearchGoogle": "google",
+        "reasoningTranslationSearchOpenAi": "openai",
+        "reasoningTranslationProviderBaseUrlTitle": "Базовый URL провайдера",
+        "reasoningTranslationProviderBaseUrlCopy": "Эндпоинт chat completions, совместимый с OpenAI. Используйте http:// только для localhost.",
+        "reasoningTranslationProviderModelTitle": "Модель провайдера",
+        "reasoningTranslationProviderModelCopy": "Имя модели, которое ожидает эндпоинт перевода.",
+        "reasoningTranslationProviderKeyTitle": "API-ключ провайдера",
+        "reasoningTranslationProviderKeyCopy": "Необязательный ключ для настроенного эндпоинта. Сохраняется на этом хосте и больше не показывается."
       },
       "voice": {
         "dictationLanguage": {

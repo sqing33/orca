@@ -13407,11 +13407,11 @@
       "right": {
         "sidebar": {
           "SourceControl": {
+            "1406954883": "Limpar todas as notas...",
             "memberPushSkipped": "O commit foi criado localmente. Outra operação está em andamento. Faça push quando ela terminar.",
             "memberReviewChanged": "O repositório mudou. Atualize a visualização e revise as alterações antes de tentar novamente.",
             "incompleteTaskIndex": "O Controle de Código-Fonte não consegue mostrar todas as alterações. Reduza o conjunto de alterações e atualize a visualização antes de fazer o commit.",
             "createPrIntentReviewStaged": "Revise as alterações em staging e tente “Criar PR” novamente.",
-            "1406954883": "Limpar todas as notas...",
             "conflictsSection": "Conflitos",
             "cc05b2d088": "Abrir no Explorador de Arquivos",
             "03194cfff4": "Estado de sessão local derivado de um conflito que você abriu aqui.",
@@ -26850,6 +26850,13 @@
         "phaseTitle": "Fase {{index}}",
         "phasePosition": "Fase {{position}}/{{phases}}",
         "notListed": "Mais {{count}} não listados"
+      },
+      "reasoningTranslation": {
+        "failed": "Falha na tradução. Exibindo o original.",
+        "retry": "Tentar novamente",
+        "translating": "Traduzindo…",
+        "showTranslation": "Mostrar tradução",
+        "showOriginal": "Mostrar original"
       }
     },
     "tab": {
@@ -27325,7 +27332,48 @@
         "backgroundCompactionCopy": "Prepara resumos do contexto enquanto o agente trabalha no Codex, Claude, Pi e OpenCode 2.3.1 ou posterior. Os resumos preparados com antecedência contam para o limite de uso mesmo que o chat termine antes da compactação do contexto.",
         "backgroundCompactionSearchCompact": "compactar",
         "backgroundCompactionSearchBackground": "segundo plano",
-        "backgroundCompactionSearchContext": "contexto"
+        "backgroundCompactionSearchContext": "contexto",
+        "reasoningTranslationProviderConfigured": "Configurado neste host",
+        "reasoningTranslationProviderPlaintext": "O chaveiro do host não está disponível; a chave salva é armazenada sem criptografia.",
+        "reasoningTranslationProviderKeySaved": "Uma chave está salva neste host",
+        "reasoningTranslationProviderKeyPlaceholderSaved": "Deixe em branco para manter a chave salva",
+        "reasoningTranslationProviderKeyPlaceholder": "Chave de API (opcional)",
+        "reasoningTranslationProviderSave": "Salvar",
+        "reasoningTranslationProviderClear": "Limpar",
+        "reasoningTranslationUseUiLanguage": "Usar idioma do aplicativo",
+        "reasoningTranslationDisplayReplace": "Somente tradução",
+        "reasoningTranslationDisplayBelow": "Tradução acima do original",
+        "reasoningTranslationDisplaySideBySide": "Lado a lado",
+        "reasoningTranslationDisplayToggle": "Tradução com botão de alternância",
+        "reasoningTranslationTimingStreaming": "Enquanto o pensamento é transmitido",
+        "reasoningTranslationTimingSettled": "Depois que o pensamento termina",
+        "reasoningTranslationEngineGoogleCopy": "O texto do raciocínio é enviado ao endpoint gratuito de tradução do Google.",
+        "reasoningTranslationEngineProviderCopy": "O texto do raciocínio é enviado ao endpoint compatível com OpenAI configurado.",
+        "reasoningTranslationEngineGoogle": "Google (grátis, sem chave)",
+        "reasoningTranslationEngineProvider": "Endpoint compatível com OpenAI",
+        "reasoningTranslationPrivacy": "Código, caminhos, URLs e comandos permanecem neste host; credenciais são removidas antes do envio do texto. Prefira um endpoint local para raciocínio privado.",
+        "reasoningTranslationTitle": "Tradução do raciocínio",
+        "reasoningTranslationEnabledTitle": "Traduzir raciocínio",
+        "reasoningTranslationEnabledCopy": "Traduz os blocos de raciocínio do agente para exibição. Desativado, nenhuma solicitação é enviada.",
+        "reasoningTranslationSearchReasoning": "raciocínio",
+        "reasoningTranslationSearchThinking": "pensamento",
+        "reasoningTranslationLanguageTitle": "Idioma de destino",
+        "reasoningTranslationLanguageCopy": "O idioma em que o raciocínio traduzido é exibido.",
+        "reasoningTranslationSearchLanguage": "idioma",
+        "reasoningTranslationDisplayTitle": "Layout da tradução",
+        "reasoningTranslationDisplayCopy": "Como um bloco de raciocínio traduzido é exibido ao lado do original.",
+        "reasoningTranslationTimingTitle": "Momento da tradução",
+        "reasoningTranslationTimingCopy": "Se a tradução acompanha o raciocínio durante o streaming ou espera terminar.",
+        "reasoningTranslationEngineTitle": "Serviço de tradução",
+        "reasoningTranslationEngineCopy": "Qual serviço traduz o texto do raciocínio.",
+        "reasoningTranslationSearchGoogle": "google",
+        "reasoningTranslationSearchOpenAi": "openai",
+        "reasoningTranslationProviderBaseUrlTitle": "URL base do provedor",
+        "reasoningTranslationProviderBaseUrlCopy": "Endpoint de chat completions compatível com OpenAI. Use http:// somente para localhost.",
+        "reasoningTranslationProviderModelTitle": "Modelo do provedor",
+        "reasoningTranslationProviderModelCopy": "Nome do modelo esperado pelo endpoint de tradução.",
+        "reasoningTranslationProviderKeyTitle": "Chave de API do provedor",
+        "reasoningTranslationProviderKeyCopy": "Chave opcional para o endpoint configurado. Salva neste host; nunca é exibida novamente."
       },
       "voice": {
         "dictationLanguage": {
