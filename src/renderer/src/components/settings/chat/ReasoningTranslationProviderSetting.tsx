@@ -159,6 +159,7 @@ export function ReasoningTranslationProviderSetting({
               value={baseUrl}
               disabled={saving || controlsDisabled}
               placeholder="http://127.0.0.1:11434/v1"
+              className="w-96 max-w-full"
               onChange={(event) => setBaseUrl(event.target.value)}
             />
           }
@@ -180,6 +181,7 @@ export function ReasoningTranslationProviderSetting({
               value={model}
               disabled={saving || controlsDisabled}
               placeholder="qwen2.5:7b"
+              className="w-96 max-w-full"
               onChange={(event) => setModel(event.target.value)}
             />
           }
@@ -213,7 +215,7 @@ export function ReasoningTranslationProviderSetting({
             ) : null
           }
           control={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-96 max-w-full items-center gap-2">
               <Input
                 type="password"
                 aria-labelledby={`${labelId}-provider-key`}
@@ -230,11 +232,13 @@ export function ReasoningTranslationProviderSetting({
                         'API key (optional)'
                       )
                 }
+                className="min-w-0 flex-1"
                 onChange={(event) => setApiKey(event.target.value)}
               />
               <Button
                 type="button"
                 size="sm"
+                className="shrink-0"
                 disabled={saving || controlsDisabled || !baseUrl.trim() || !model.trim()}
                 onClick={() => void saveProvider()}
               >
@@ -245,6 +249,7 @@ export function ReasoningTranslationProviderSetting({
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="shrink-0"
                   disabled={saving || controlsDisabled}
                   onClick={() => void clearProvider()}
                 >
