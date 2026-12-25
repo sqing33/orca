@@ -356,7 +356,7 @@ describe('MiniMax Code provider relay', () => {
       },
       onEvent: (event) => {
         session1.resumeCursor.note(event)
-        session1.lane.apply(session1.translator.projectFrame(event, Date.now()))
+        session1.lane.apply(session1.translator.projectFrame(event, 2_000))
       }
     })
     void messageHandle.done.catch(() => {})

@@ -682,6 +682,7 @@
 3 src/main/mcp-servers/terminal/terminal-mcp-wsl-servers.ts # resolves the managed WSL CLI launcher (getManagedWslCliDir) once per data folder per run; settleWslAutomountRoot reads a distro mount root once per distro start (cached after)
 1 src/main/memory/hydrate-local-pty-registry.ts
 13 src/main/mimo/hook-service.ts
+1 src/main/minimax-code/app-server/connection.ts # one-shot: spawns one MiniMax Code app-server per chat via spawnManagedProviderProcess (sync existsSync runs only on ENOENT spawn failure)
 1 src/main/muse-usage/muse-usage-provider.ts
 1 src/main/muse-usage/store.ts
 1 src/main/muse/hook-config-json.ts # the .bak is read only when a crash NUL-filled the hook config (#53927)

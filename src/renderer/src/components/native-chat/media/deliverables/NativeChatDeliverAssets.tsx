@@ -18,6 +18,7 @@ import {
 import { nativeChatLinkActions } from '../../links/actions/native-chat-link-target-actions'
 import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
 import { nativeChatFileType } from '../../files/NativeChatFileCard'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 function deliverItemHref(item: NativeChatDeliverAssetItem): string {
   return /^https?:\/\//i.test(item.path)
@@ -59,7 +60,7 @@ function DeliverAssetRow({ item }: { item: NativeChatDeliverAssetItem }) {
       return
     }
     if (/^https?:\/\//i.test(item.path)) {
-      window.open(item.path, '_blank', 'noopener,noreferrer')
+      openAppHttpLink(item.path)
     }
   }
   const onRowClick = (_event: MouseEvent<HTMLButtonElement>) => openPrimary()
