@@ -53,13 +53,15 @@ export function ReasoningTranslationProviderSetting({
     [environmentId]
   )
   const [expanded, setExpanded] = useState(engine === 'openaiCompatible')
+  const searchQueryActive = query.trim().length > 0
   const providerSearchActive =
-    query.trim().length > 0 &&
+    searchQueryActive &&
     matchesSettingsSearch(query, [
       entries.providerBaseUrl,
       entries.providerModel,
       entries.providerKey
     ])
+  const forceOpen = searchQueryActive && (forceVisible || providerSearchActive)
   useEffect(() => {
     if (engine !== null) {
       setExpanded(engine === 'openaiCompatible')
@@ -159,7 +161,7 @@ export function ReasoningTranslationProviderSetting({
       )}
       open={expanded}
       onOpenChange={setExpanded}
-      forceOpen={forceVisible || providerSearchActive}
+      forceOpen={forceOpen}
     >
       <SearchableSetting
         {...entries.providerBaseUrl}
