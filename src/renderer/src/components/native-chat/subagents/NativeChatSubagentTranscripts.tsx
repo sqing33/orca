@@ -11,6 +11,8 @@ import {
   rowsBesideStreamedText
 } from '../../../../../shared/agent-session/view/structured-agent-session-streamed-text-rows'
 import { NativeChatMessageList } from '../NativeChatMessageList'
+import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { NativeChatReasoningTranslationProvider } from '../messages/reasoning/translation/native-chat-reasoning-translation-context'
 import { NativeChatSideChatForkPointContext } from '../messages/actions/native-chat-fork-context'
 import { NativeChatSlackPeopleContext } from '../native-chat-markdown-mentions'
 import { focusNativeChatPromptCard } from '../prompts/use-native-chat-prompt-card-focus'
@@ -83,6 +85,7 @@ export function NativeChatSubagentTranscripts({
   find,
   transport,
   workflowAgents,
+  translationTarget,
   ...props
 }: React.ComponentProps<typeof NativeChatMessageList> & {
   /** The chat's status pane key, which also names it to the sidebar's subagent rows. */
@@ -92,6 +95,8 @@ export function NativeChatSubagentTranscripts({
   transport?: NativeChatStructuredComposerTransport
   /** Absent where the chat's host runs no workflows of its own (a terminal chat). */
   workflowAgents?: NativeChatWorkflowAgentSource
+  /** Host whose settings, network and provider translate reasoning for display. */
+  translationTarget?: RuntimeClientTarget
 }): React.JSX.Element {
   const mcpAppChat = useNativeChatMcpAppChat(
     transport,
@@ -252,5 +257,12 @@ export function NativeChatSubagentTranscripts({
       ) : null}
     </NativeChatToolRunWindowProvider>
   )
-  return <NativeChatMcpAppChatContext value={mcpAppChat}>{transcripts}</NativeChatMcpAppChatContext>
+  return (
+    <NativeChatReasoningTranslationProvider
+      target={translationTarget}
+      scopeKey={`${props.session.agent}:${props.session.sessionId ?? ''}`}
+    >
+      <NativeChatMcpAppChatContext value={mcpAppChat}>{transcripts}</NativeChatMcpAppChatContext>
+    </NativeChatReasoningTranslationProvider>
+  )
 }

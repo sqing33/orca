@@ -321,6 +321,11 @@ export function NativeChatResolvedView({
               awaitingInput={awaitingInput}
               deliveryNotices={deliveryNotices}
               runtimeContext={imageRuntimeContext}
+              translationTarget={
+                runtimeEnvironmentId
+                  ? { kind: 'environment', environmentId: runtimeEnvironmentId }
+                  : { kind: 'local' }
+              }
             />
           )}
         </NativeChatDockTranscript>

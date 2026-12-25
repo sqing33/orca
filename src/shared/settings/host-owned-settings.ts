@@ -18,6 +18,13 @@ import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/n
 import * as promptSuggestionsHost from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
+  DEFAULT_REASONING_TRANSLATION_SETTINGS,
+  REASONING_TRANSLATION_DISPLAYS,
+  REASONING_TRANSLATION_ENGINES,
+  REASONING_TRANSLATION_TARGET_SETTINGS,
+  REASONING_TRANSLATION_TIMINGS
+} from '../reasoning-translation/types'
+import {
   DEFAULT_TERMINAL_THEME_DARK,
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
@@ -181,7 +188,12 @@ const HostOwnedSettingsSchema = z.object({
   // The host that runs a worker answers its permission prompts, so the value must live there.
   orchestrationCoordinatorApprovalsEnabled: z.boolean(),
   experimentalSlackQuestionCards: z.boolean(),
-  giteaApiBaseUrl: z.string().nullable()
+  giteaApiBaseUrl: z.string().nullable(),
+  reasoningTranslationEnabled: z.boolean(),
+  reasoningTranslationTargetLanguage: z.enum(REASONING_TRANSLATION_TARGET_SETTINGS),
+  reasoningTranslationDisplay: z.enum(REASONING_TRANSLATION_DISPLAYS),
+  reasoningTranslationTiming: z.enum(REASONING_TRANSLATION_TIMINGS),
+  reasoningTranslationEngine: z.enum(REASONING_TRANSLATION_ENGINES)
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<Exclude<GlobalSettings[K], undefined>> })
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
@@ -227,7 +239,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   orchestrationWorkerAutoReleaseEnabled: true,
   orchestrationCoordinatorApprovalsEnabled: false,
   experimentalSlackQuestionCards: false,
-  giteaApiBaseUrl: null
+  giteaApiBaseUrl: null,
+  ...DEFAULT_REASONING_TRANSLATION_SETTINGS
 }
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options

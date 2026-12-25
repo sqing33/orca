@@ -326,6 +326,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                                   {...{ turnBot, botHome: bot.kickoff, timedRows, transport }}
                                   workflowAgents={subagents.workflowAgents}
                                   workerChip={<NativeChatWorkerChipSlot />}
+                                  translationTarget={props.target}
                                 />
                               )}
                             </NativeChatWorkerApprovalTimeline>

@@ -958,6 +958,10 @@ import {
   RepoSparsePresetSave,
   RepoUpdate
 } from './projects/repo-params'
+import {
+  ReasoningTranslationProviderSetParams,
+  ReasoningTranslationTranslateParams
+} from './reasoning-translation/reasoning-translation-params'
 import { ReferenceFind, ReferenceList } from './references/reference-params'
 import { BrowserTarget, ExpectUrlBrowserTarget } from './rpc-param-primitives'
 import { OpenFileTab } from './session-tabs/session-tab-open-file-params'
@@ -2458,6 +2462,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'projectHostSetup.list': null,
   'projectHostSetup.setupExistingFolder': ProjectHostSetupExistingFolder,
   'projectHostSetup.update': ProjectHostSetupUpdate,
+  'reasoningTranslation.provider.clear': null,
+  'reasoningTranslation.provider.set': ReasoningTranslationProviderSetParams,
+  'reasoningTranslation.provider.status': null,
+  'reasoningTranslation.translate': ReasoningTranslationTranslateParams,
   'reference.find': ReferenceFind,
   'reference.list': ReferenceList,
   'repo.add': RepoPath,
