@@ -16,6 +16,10 @@ export const LAZY_REPOSITORY_RPC_METHOD_GROUPS = [
     },
     { streamingNames: ACCOUNT_STREAMING_METHOD_NAMES }
   ),
+  group(
+    ['mcodeChannels.'],
+    async () => (await import('./accounts/mcode-channels')).MCODE_CHANNEL_METHODS
+  ),
   group(['orcaAccount.'], async () => (await import('./orca-account')).ORCA_ACCOUNT_METHODS, {
     streamingNames: ['orcaAccount.subscribe']
   }),

@@ -22,6 +22,10 @@ import {
   ACCOUNTS_ZCODE_SECTION_ID,
   getAccountsZcodePlanSearchEntries
 } from './accounts-zcode-plan-search'
+import {
+  ACCOUNTS_MCODE_CHANNELS_SECTION_ID,
+  getAccountsMcodeChannelsSearchEntries
+} from './mcode-channels-search'
 
 export {
   getAccountsDeepSeekSearchEntries,
@@ -37,7 +41,8 @@ export const ACCOUNTS_SECTION_IDS = {
   antigravity: 'accounts-antigravity',
   cursor: 'accounts-cursor',
   copilot: ACCOUNTS_COPILOT_SECTION_ID,
-  deepseek: ACCOUNTS_DEEPSEEK_SECTION_ID
+  deepseek: ACCOUNTS_DEEPSEEK_SECTION_ID,
+  mcodeChannels: ACCOUNTS_MCODE_CHANNELS_SECTION_ID
 } as const
 
 export const getAccountsLocationSearchEntries = createLocalizedCatalog(() => [
@@ -234,7 +239,8 @@ function buildAccountsPaneSearchEntries(includeZcodeCliSetup: boolean): Settings
     ...getAccountsCopilotSearchEntries(),
     ...getAccountsMistralVibeSearchEntries(),
     ...getAccountsZcodePlanSearchEntries({ includeCliSetup: includeZcodeCliSetup }),
-    ...getAccountsDeepSeekSearchEntries()
+    ...getAccountsDeepSeekSearchEntries(),
+    ...getAccountsMcodeChannelsSearchEntries()
   ]
 }
 

@@ -134,6 +134,11 @@ import {
   AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
+  CreateMcodeChannelParams,
+  RemoveMcodeChannelParams,
+  UpdateMcodeChannelParams
+} from './accounts/mcode-channels-params'
+import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
 } from './accounts/usage-credentials-params'
@@ -2255,6 +2260,10 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ReadMarkdownTab,
   'markdown.saveTab': SaveMarkdownTab,
+  'mcodeChannels.create': CreateMcodeChannelParams,
+  'mcodeChannels.list': null,
+  'mcodeChannels.remove': RemoveMcodeChannelParams,
+  'mcodeChannels.update': UpdateMcodeChannelParams,
   'mcpServers.add': McpServerAdd,
   'mcpServers.agentFiles.allow': McpServerAgentFilesAllow,
   'mcpServers.cancelProblems': McpServerProblemsCancel,

@@ -22,6 +22,8 @@ import { MiniMaxAccountsSection } from './usage/MiniMaxAccountsSection'
 import { ZcodePlanAccountsSection } from './usage/ZcodePlanAccountsSection'
 import type { UsageCredentialHost } from './usage/usage-credential-host'
 import type { UsageHostSettingsModel } from './usage/use-usage-host-settings'
+import { getAccountsMcodeChannelsSearchEntries } from './mcode-channels-search'
+import { McdeChannelsSection } from './mcode/McodeChannelsSection'
 
 const getAccountsDeepSeekBalanceChildEntries = createLocalizedCatalog(() => [
   getAccountsDeepSeekBalanceRowSearchEntry()
@@ -150,6 +152,12 @@ export function renderAccountsUsageSections(options: {
           hostNamed={usageCredentialHostNamed}
           deepseekRateLimits={deepSeekRateLimits}
         />
+      </SettingsSearchScope>
+    ) : null,
+    !isWebClientLocation() &&
+    matchesSettingsSearch(searchQuery, getAccountsMcodeChannelsSearchEntries()) ? (
+      <SettingsSearchScope key="mcode-channels" entries={getAccountsMcodeChannelsSearchEntries()}>
+        <McdeChannelsSection target={usageCredentialHost.owner} />
       </SettingsSearchScope>
     ) : null
   ]
