@@ -74,8 +74,7 @@ export function PresetProvidersSection({
     try {
       const result = await callRuntimeRpc<PresetProviderListResult>(
         requestTarget,
-        'presetProviders.list',
-        null
+        'presetProviders.list'
       )
       setState({ status: 'ready', state: result })
     } catch (cause) {

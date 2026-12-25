@@ -1,7 +1,6 @@
 import { defineMethod, notShared } from '../core'
 import {
   PresetProviderListModelsParams,
-  PresetProviderListParams,
   PresetProviderRemoveParams,
   PresetProviderSetAgentModelsParams,
   PresetProviderSetClaudeSubagentModelParams,
@@ -27,7 +26,7 @@ export const PRESET_PROVIDER_METHODS = [
   defineMethod({
     name: 'presetProviders.list',
     ...notShared('workspace'),
-    params: PresetProviderListParams,
+    params: null,
     handler: (): Promise<PresetProviderListResult> => readPresetProviderState()
   }),
   defineMethod({

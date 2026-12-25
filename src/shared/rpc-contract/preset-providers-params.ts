@@ -54,8 +54,6 @@ const providerModelSchema = z.strictObject({
   maxOutputTokens: z.number().int().positive().optional()
 })
 
-export const PresetProviderListParams = lazyZodSchema(() => z.null())
-
 export const PresetProviderUpsertParams = lazyZodSchema(() =>
   z.strictObject({
     id: providerId.optional(),

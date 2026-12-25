@@ -917,7 +917,6 @@ import {
 } from './preflight/preflight-params'
 import {
   PresetProviderListModelsParams,
-  PresetProviderListParams,
   PresetProviderRemoveParams,
   PresetProviderSetAgentModelsParams,
   PresetProviderSetClaudeSubagentModelParams,
@@ -2448,7 +2447,7 @@ export const RPC_PARAMS_BY_METHOD = {
     PreflightDetectRemoteWindowsTerminalCapabilities,
   'preflight.installedAgents': PreflightAgentDetection,
   'preflight.refreshAgents': PreflightAgentRefresh,
-  'presetProviders.list': PresetProviderListParams,
+  'presetProviders.list': null,
   'presetProviders.listModels': PresetProviderListModelsParams,
   'presetProviders.remove': PresetProviderRemoveParams,
   'presetProviders.save': PresetProviderUpsertParams,

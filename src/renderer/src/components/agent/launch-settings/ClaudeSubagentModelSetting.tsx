@@ -50,7 +50,7 @@ export function ClaudeSubagentModelSetting({
   const [error, setError] = useState<'load' | 'save' | null>(null)
   const [pending, setPending] = useState(false)
   const reload = useCallback(async (): Promise<void> => {
-    setState(await callRuntimeRpc<PresetProviderState>(requestTarget, 'presetProviders.list', null))
+    setState(await callRuntimeRpc<PresetProviderState>(requestTarget, 'presetProviders.list'))
   }, [requestTarget])
   useEffect(() => {
     let active = true
