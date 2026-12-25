@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useMemo } from 'react'
 import { NativeChatInSubagentSheet } from '../../subagents/native-chat-subagent-sheet-context'
 import { cn } from '@/lib/class-names'
 import { quietBotAnswer } from '../../../../../../shared/bot-quiet-result'
@@ -23,6 +23,8 @@ import { NativeChatForkAction } from '../actions/NativeChatForkAction'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
+import { parseNativeChatDeliverAssets } from '../../../../../../shared/native-chat/deliverables/native-chat-deliver-assets'
+import { NativeChatDeliverAssets } from '../../media/deliverables/NativeChatDeliverAssets'
 
 function messageIsStreaming(
   message: NativeChatMessage,
@@ -76,6 +78,13 @@ export function NativeChatAssistantMessageRow({
     inActingTurn: props.inActingTurn === true
   })
   const shownWords = withLegacyNativeChatIdeasAsList(quiet.words)
+  const deliverables = useMemo(
+    () =>
+      message.role === 'assistant'
+        ? parseNativeChatDeliverAssets(shownWords, { hideIncompleteTail: streaming })
+        : { text: shownWords, groups: [] },
+    [message.role, shownWords, streaming]
+  )
   // Hide controls on system asides and the still-working frontier, where more content may arrive. In
   // a turn they belong to its holder, which may draw only images when folding hid its words.
   // A subagent's sheet is read-only history: its rows offer no turn actions.
@@ -105,12 +114,12 @@ export function NativeChatAssistantMessageRow({
         runtimeContext={runtimeContext}
         enablePreview={runtimeContext !== undefined}
       />
-      {shownWords ? (
+      {deliverables.text ? (
         <NativeChatPacedMarkdown
           rowKey={message.id}
           data-native-chat-find-entry={isSystem ? undefined : message.id}
           savedRevision={message.journalRevision}
-          content={shownWords}
+          content={deliverables.text}
           variant="document"
           className="text-sm"
           renderCodeBlock={isSystem ? NativeChatPlainCodeBlock : NativeChatCodeBlock}
@@ -121,6 +130,7 @@ export function NativeChatAssistantMessageRow({
           streaming={streaming}
         />
       ) : null}
+      <NativeChatDeliverAssets groups={deliverables.groups} />
       {quiet.nothingToReport ? (
         <p className="text-xs text-chat-foreground-faint">
           {t('bots.chat.nothingToReport', 'Nothing to report')}

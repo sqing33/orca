@@ -23482,6 +23482,8 @@
         "permissionOwnNextMessage": "Die Einstellungen von {{agent}} gelten ab deiner nächsten Nachricht. Stoppe diese Antwort, um sie sofort anzuwenden.",
         "codexModelRerouted": "Codex hat das Modell gewechselt: {{from}} → {{to}}."
       },
+      "deliverAssetsActions": "Dateiaktionen",
+      "deliverAssetsDeleted": "Gelöscht",
       "composer": {
         "send": "Senden",
         "planMode": "Planen",
@@ -35258,6 +35260,7 @@
     "searchAllModelsAndAgentsPlaceholder": "Alle Agenten & Modelle durchsuchen…",
     "clearSearch": "Suche leeren",
     "legacyTag": "Veraltet",
+    "modelChannels": "Modellkanäle",
     "fewerModels": "Weniger Modelle",
     "openIn": "Öffnen in",
     "surfaceChat": "Chat",

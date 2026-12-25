@@ -23485,6 +23485,8 @@
         "permissionOwnNextMessage": "{{agent}} ayarları sonraki mesajınızdan itibaren geçerli olur. Şimdi uygulamak için bu yanıtı durdurun.",
         "codexModelRerouted": "Codex model değiştirdi: {{from}} → {{to}}."
       },
+      "deliverAssetsActions": "Dosya işlemleri",
+      "deliverAssetsDeleted": "Silindi",
       "composer": {
         "planMode": "Planla",
         "send": "Gönder",
@@ -35179,6 +35181,7 @@
     "searchAllModelsAndAgentsPlaceholder": "Tüm ajanlarda ve modellerde ara…",
     "clearSearch": "Aramayı temizle",
     "legacyTag": "Eski",
+    "modelChannels": "Model kanalları",
     "fewerModels": "Daha az model",
     "openIn": "Şurada aç",
     "surfaceChat": "Sohbet",

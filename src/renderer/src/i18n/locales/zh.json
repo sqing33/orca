@@ -22244,6 +22244,8 @@
         "workerTaskOpen": "此对话仍有未完成的工作任务。",
         "waitForWorkerTask": "请在该任务结束后重试。"
       },
+      "deliverAssetsActions": "文件操作",
+      "deliverAssetsDeleted": "已删除",
       "composer": {
         "planMode": "规划",
         "send": "发送",
@@ -30238,6 +30240,7 @@
     "searchAllModelsAndAgentsPlaceholder": "搜索所有智能体和模型…",
     "clearSearch": "清除搜索",
     "legacyTag": "旧版",
+    "modelChannels": "模型渠道",
     "fewerModels": "收起更多模型",
     "openIn": "打开方式",
     "surfaceChat": "聊天",

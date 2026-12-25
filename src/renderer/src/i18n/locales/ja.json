@@ -22257,6 +22257,8 @@
         "workerTaskOpen": "このチャットには実行中のワーカータスクが残っています。",
         "waitForWorkerTask": "そのタスクが終わってからもう一度お試しください。"
       },
+      "deliverAssetsActions": "ファイル操作",
+      "deliverAssetsDeleted": "削除済み",
       "composer": {
         "planMode": "計画",
         "send": "送信",
@@ -30165,6 +30167,7 @@
     "searchAllModelsAndAgentsPlaceholder": "すべての Agent とモデルを検索…",
     "clearSearch": "検索をクリア",
     "legacyTag": "レガシー",
+    "modelChannels": "モデルチャネル",
     "fewerModels": "追加のモデルを折りたたむ",
     "openIn": "開く場所",
     "surfaceChat": "チャット",

@@ -23162,6 +23162,8 @@
         "workerTaskOpen": "Ce chat a encore une tâche de worker ouverte.",
         "waitForWorkerTask": "Réessayez une fois cette tâche terminée."
       },
+      "deliverAssetsActions": "Actions du fichier",
+      "deliverAssetsDeleted": "Supprimé",
       "composer": {
         "planMode": "Planifier",
         "imageUnavailable": "Aperçu indisponible",
@@ -30748,6 +30750,7 @@
     "searchAllModelsAndAgentsPlaceholder": "Rechercher tous les agents et modèles…",
     "clearSearch": "Effacer la recherche",
     "legacyTag": "Ancien",
+    "modelChannels": "Canaux de modèles",
     "fewerModels": "Moins de modèles",
     "openIn": "Ouvrir dans",
     "surfaceChat": "Chat",

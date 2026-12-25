@@ -24473,6 +24473,8 @@
         "permissionOwnNextMessage": "As configurações de {{agent}} se aplicam a partir da sua próxima mensagem. Interrompa esta resposta para aplicá-las agora.",
         "codexModelRerouted": "O Codex trocou de modelo: {{from}} → {{to}}."
       },
+      "deliverAssetsActions": "Ações do ficheiro",
+      "deliverAssetsDeleted": "Eliminado",
       "composer": {
         "planMode": "Planejar",
         "send": "Enviar",
@@ -30657,6 +30659,7 @@
     "searchAllModelsAndAgentsPlaceholder": "Buscar todos os agentes e modelos…",
     "clearSearch": "Limpar busca",
     "legacyTag": "Legado",
+    "modelChannels": "Canais de modelos",
     "fewerModels": "Menos modelos",
     "openIn": "Abrir em",
     "surfaceChat": "Chat",

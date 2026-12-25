@@ -23574,6 +23574,8 @@
         "permissionOwnNextMessage": "{{agent}} 設定將從你的下一則訊息開始套用。停止目前回覆即可立即套用。",
         "codexModelRerouted": "Codex 已切換模型：{{from}} → {{to}}。"
       },
+      "deliverAssetsActions": "檔案操作",
+      "deliverAssetsDeleted": "已刪除",
       "composer": {
         "planMode": "計畫",
         "send": "傳送",
@@ -35433,6 +35435,7 @@
     "searchAllModelsAndAgentsPlaceholder": "搜尋所有代理程式與模型…",
     "clearSearch": "清除搜尋",
     "legacyTag": "舊版",
+    "modelChannels": "模型渠道",
     "fewerModels": "收合更多模型",
     "openIn": "開啟方式",
     "surfaceChat": "聊天",

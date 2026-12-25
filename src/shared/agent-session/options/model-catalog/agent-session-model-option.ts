@@ -6,6 +6,9 @@ export type AgentSessionModelOption = {
   id: string
   label: string
   description?: string
+  /** Provider/channel grouping shown as tabs when a catalog spans several channels. */
+  channelId?: string
+  channelLabel?: string
   isDefault: boolean
   /** A running model its listing lacks; never folded, nor counted when folding listed rows. */
   runningOnly?: true

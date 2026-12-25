@@ -23607,6 +23607,8 @@
         "compactionTokensBefore": "from {{before}} tokens",
         "compactionTokensAfter": "now {{after}} tokens"
       },
+      "deliverAssetsActions": "File actions",
+      "deliverAssetsDeleted": "Deleted",
       "composer": {
         "send": "Send",
         "planMode": "Plan",
@@ -30702,6 +30704,7 @@
     "searchAllModelsAndAgentsPlaceholder": "Search all agents & models…",
     "clearSearch": "Clear search",
     "legacyTag": "Legacy",
+    "modelChannels": "Model channels",
     "fewerModels": "Fewer models",
     "moreModelsWithCount": "More models ({{total}})",
     "select": "Select agent",

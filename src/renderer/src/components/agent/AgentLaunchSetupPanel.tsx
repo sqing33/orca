@@ -6,6 +6,7 @@ import {
   agentLaunchSetupModelFilter,
   agentLaunchSetupModelRows
 } from './agent-launch-setup-option-rows'
+import { AgentPickerModelChannelTabs, modelChannelView } from './AgentPickerModelChannelTabs'
 import { useAgentLaunchSetupState, useDemandSetupModelEfforts } from './agent-launch-setup-state'
 import { useSetupModelHighlight } from './use-setup-model-highlight'
 import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
@@ -135,10 +136,16 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
     !flatModelList && models.some((model) => model.id === currentModel && model.isLegacy)
   )
+  const [pickedChannelId, setPickedChannelId] = useState<string>()
+  const { channels, activeChannelId, visibleModels, rowCurrentModel } = modelChannelView(
+    models,
+    currentModel,
+    pickedChannelId
+  )
   const modelRows = agentLaunchSetupModelRows(
     entry.agent,
-    searching ? [] : models,
-    currentModel,
+    searching ? [] : visibleModels,
+    rowCurrentModel,
     modelQuery,
     flatModelList || legacyExpanded,
     modelInArguments
@@ -149,7 +156,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
     modelList,
     searching ? startKey : modelRows.start,
     searching ? '' : modelQuery,
-    models.length,
+    visibleModels.length,
     searching
   )
   const use = (surface: AgentPickerSurface) => {
@@ -272,6 +279,13 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : (
             <div className={isSwitcher ? 'shrink-0' : 'shrink-0 px-2 pt-2 pb-1'}>{searchInput}</div>
           )}
+          {!searching && hasModels && activeChannelId ? (
+            <AgentPickerModelChannelTabs
+              channels={channels}
+              value={activeChannelId}
+              onChange={setPickedChannelId}
+            />
+          ) : null}
           {!installed && !searching ? (
             <AgentLaunchInstallPrompt entry={entry} />
           ) : (

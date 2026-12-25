@@ -72,7 +72,8 @@ export const McodeModelSchema = lazyZodSchema(() =>
     default_context_limit: z.number().int().nullish(),
     thinking_config: z
       .looseObject({
-        mode: z.string().optional()
+        mode: z.string().optional(),
+        default_value: z.string().optional()
       })
       .optional(),
     thinking: z

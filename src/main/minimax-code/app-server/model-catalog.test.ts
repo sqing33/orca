@@ -51,7 +51,9 @@ describe('MiniMax model catalog conversion', () => {
     expect(minimaxModelOptions(MODELS)).toEqual([
       {
         id: 'MiniMax-M3:highspeed@minimax',
-        label: 'MiniMax M3 (highspeed) · MiniMax',
+        label: 'MiniMax M3 (highspeed)',
+        channelId: 'minimax',
+        channelLabel: 'MiniMax',
         description: 'Context window: 512K',
         isDefault: true,
         defaultEffort: 'medium',
@@ -59,6 +61,34 @@ describe('MiniMax model catalog conversion', () => {
           { value: 'low', label: 'Low' },
           { value: 'medium', label: 'Medium' },
           { value: 'high', label: 'High' }
+        ]
+      }
+    ])
+  })
+
+  it('hides the thinking variant from labels and offers on/off for switchable thinking', () => {
+    expect(
+      minimaxModelOptions([
+        {
+          provider_id: 'nas',
+          provider_name: 'nas',
+          model_id: 'MiniMax-M3',
+          display_name: 'M3',
+          variant: 'thinking',
+          thinking_config: { mode: 'switchable', default_value: 'true' }
+        }
+      ])
+    ).toEqual([
+      {
+        id: 'MiniMax-M3:thinking@nas',
+        label: 'M3',
+        channelId: 'nas',
+        channelLabel: 'nas',
+        isDefault: false,
+        defaultEffort: 'on',
+        efforts: [
+          { value: 'off', label: 'Off' },
+          { value: 'on', label: 'On' }
         ]
       }
     ])
