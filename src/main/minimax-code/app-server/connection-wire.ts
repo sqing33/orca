@@ -1,5 +1,6 @@
 // Wire types, errors and payload helpers shared by the app-server connection and frame exchange.
 
+import type { ManagedProviderProcess } from '../../provider-process/managed-provider-process'
 import { MCODE_API_PREFIX, asRecord, asString } from './protocol'
 
 export const MCODE_MAX_LINE_BYTES = 16 * 1024 * 1024
@@ -40,6 +41,12 @@ export type McodeConnectionOptions = {
   onExit?: (error: Error, context: { expected: boolean; exit: unknown }) => void
   onClose?: (error: Error) => void
   onDiagnostic?: (message: string) => void
+  /** Runs over this managed process instead of spawning one (terminal daemon relay). */
+  managed?: ManagedProviderProcess
+  /** Frame-id prefix of a previous client kept so its spooled frames still match. */
+  idPrefix?: string
+  /** First JSON-RPC id floor from the relay attach; answers at or below it belong to an older client. */
+  initialRpcId?: number
 }
 
 export type McodeStreamCallbacks = {

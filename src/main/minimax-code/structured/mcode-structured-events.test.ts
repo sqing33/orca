@@ -40,7 +40,7 @@ describe('McodeTimelineTranslator', () => {
     expect(reasoning).toEqual([
       {
         type: 'text.delta',
-        item: { stream: 'reasoning:m1' },
+        item: { id: 'reasoning:m1' },
         channel: 'reasoning',
         text: 'thinking'
       }
@@ -49,7 +49,7 @@ describe('McodeTimelineTranslator', () => {
       chunk({ msg_id: 'm1', role: 'assistant', msg_content: 'po' })
     )
     expect(text).toEqual([
-      { type: 'text.delta', item: { stream: 'assistant:m1' }, channel: 'assistant', text: 'po' }
+      { type: 'text.delta', item: { id: 'assistant:m1' }, channel: 'assistant', text: 'po' }
     ])
 
     expect(
@@ -116,7 +116,7 @@ describe('McodeTimelineTranslator', () => {
     )
     expect(full).toContainEqual({
       type: 'text.close',
-      item: { stream: 'assistant:m1' },
+      item: { id: 'assistant:m1' },
       text: 'pong'
     })
     const usage = full.find((event) => event.type === 'context.usage')
@@ -129,7 +129,7 @@ describe('McodeTimelineTranslator', () => {
     const ended = translator.projectFrame(status('finished'))
     expect(ended).toContainEqual({
       type: 'text.close',
-      item: { stream: 'reasoning:m1' }
+      item: { id: 'reasoning:m1' }
     })
     expect(ended.at(-1)).toEqual({
       type: 'turn.end',

@@ -61,6 +61,11 @@ export class McodeTimelineTranslator {
     return [{ type: 'turn.open', turn: turnId, at }]
   }
 
+  /** Marks a turn the journal already has running as active without emitting `turn.open`. */
+  adopt(turnId: string): void {
+    this.beginTurn(turnId)
+  }
+
   private beginTurn(turnId: string): void {
     this.active = true
     this.turnId = turnId

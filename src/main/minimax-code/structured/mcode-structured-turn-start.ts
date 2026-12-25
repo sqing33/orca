@@ -124,6 +124,7 @@ export async function dispatchMcodeMessage(
             session.permissions.startTurn(turnId)
           },
           onEvent: (event) => {
+            session.resumeCursor.note(event)
             if (!session.translator.isActive) {
               return
             }

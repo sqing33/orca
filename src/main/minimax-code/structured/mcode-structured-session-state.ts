@@ -7,19 +7,26 @@ import type { AgentSessionModelOption } from '../../../shared/agent-session/opti
 import type { AgentSessionProviderHandleLink } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionPromptResponse } from '../../../shared/agent-session/requests/prompts/agent-session-question-answer'
 import type { SubmissionRejectionFact } from '../../../shared/agent-session/failures/agent-session-failure'
-import { AgentSessionOptionRejectedError } from '../../native-chat/agent-session-wire/options/structured-agent-session-option-error'
+import {
+  mcodeLiveOptions,
+  mcodeReportedOptions,
+  setMcodeSessionOption
+} from './mcode-structured-options'
 import type {
   StructuredAgentSessionAcquireInput,
-  StructuredAgentSessionEndedEvent,
-  StructuredAgentSessionLifecycleEvent
+  StructuredAgentSessionEndedEvent
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionProviderOpenResult } from '../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
-import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { providerTimelineSink } from '../../native-chat/agent-session-timeline/provider-timeline-plan'
 import { JsonlRpcTimelineLane } from '../../jsonl-rpc/timeline-lane'
 import type { ProviderProcessCloseResult } from '../../provider-process/provider-process-close'
 import type { McodeConnection } from '../app-server/connection'
 import { MCODE_DEFAULT_AGENT } from '../app-server/protocol'
+import type { McodeRelayedProcess } from '../relay/mcode-relay-launch'
+import { mcodeSessionKeptForQuit } from '../relay/mcode-relay-launch'
+import { McodeResumeCursor } from '../relay/mcode-resume-cursor'
+import { closeKeptMcodeSessionLocal } from '../relay/mcode-relay-reattach'
+import type { McodeSessionDeps } from './mcode-structured-session-adapter-deps'
 import type { McodeResolvedLaunch } from './mcode-structured-launch'
 import { McodeTimelineTranslator } from './mcode-structured-events'
 import { McodeProviderTurnWatcher } from './mcode-structured-provider-turns'
@@ -27,11 +34,7 @@ import { McodePermissions } from './mcode-permissions'
 import { mcodeExitFailure } from './mcode-structured-session-teardown'
 
 export type McodePermissionMode = 'ask' | 'full-access' | 'own'
-
-export type McodeSessionDeps = {
-  logger: StructuredAgentSessionLogger
-  onLifecycle: (event: StructuredAgentSessionLifecycleEvent) => void
-}
+export type { McodeSessionDeps } from './mcode-structured-session-adapter-deps'
 
 export type McodeStreamHandleLike = {
   started: Promise<{ status: number }>
@@ -58,6 +61,7 @@ export class McodeSession {
   endedAt?: number
   activeStream: McodeStreamHandleLike | undefined
   readonly providerTurns: McodeProviderTurnWatcher
+  readonly resumeCursor: McodeResumeCursor
   dispatchPending = false
 
   constructor(
@@ -65,7 +69,8 @@ export class McodeSession {
     readonly generation: string,
     readonly launch: McodeResolvedLaunch,
     readonly connection: McodeConnection,
-    private readonly deps: McodeSessionDeps
+    private readonly deps: McodeSessionDeps,
+    readonly relayed?: McodeRelayedProcess
   ) {
     void this.startupFailure.promise.catch(() => {})
     const sink = input.events && providerTimelineSink(input.events)
@@ -77,6 +82,7 @@ export class McodeSession {
       sessionId: input.identity.sessionId,
       agent: 'minimax-code',
       generation,
+      ...(relayed ? { requestGeneration: `relay:${relayed.child.relayId}` } : {}),
       namespace: input.identity.sessionId,
       pauseReading: () => connection.pauseReading(),
       resumeReading: () => connection.resumeReading(),
@@ -96,6 +102,15 @@ export class McodeSession {
         })
     })
     this.providerTurns = new McodeProviderTurnWatcher(this, deps.logger)
+    this.resumeCursor = new McodeResumeCursor(
+      () => ({
+        sessionId: this.sessionId,
+        nativeSessionId: this.nativeSessionId,
+        fence: this.input.fence,
+        opened: this.openedLink !== null
+      }),
+      deps.persistResumePoint
+    )
     for (const [key, value] of Object.entries(input.options ?? {})) {
       if ((key === 'model' || key === 'effort') && typeof value === 'string') {
         this.options.set(key, value)
@@ -123,7 +138,8 @@ export class McodeSession {
     const handle = {
       transport: 'mcode-app-server',
       agent: 'minimax-code' as const,
-      nativeId: this.nativeSessionId
+      nativeId: this.nativeSessionId,
+      ...(this.resumeCursor.lastMsgId ? { resumeCursor: this.resumeCursor.lastMsgId } : {})
     }
     const link: AgentSessionProviderHandleLink = {
       linkId: randomUUID(),
@@ -142,59 +158,15 @@ export class McodeSession {
   }
 
   reportedOptions(): AgentSessionOptionsResult['current'] {
-    const model = this.options.get('model') ?? this.selectedModel
-    const effort = this.options.get('effort')
-    return {
-      ...(model ? { model } : {}),
-      ...(effort ? { effort } : {}),
-      ...(model ? { confirmed: ['model', ...(effort ? ['effort'] : [])] } : {}),
-      ...(this.permissionMode === 'ask' || this.permissionMode === 'full-access'
-        ? { reportedPermissionMode: this.permissionMode }
-        : {})
-    }
+    return mcodeReportedOptions(this)
   }
 
   liveOptions(): AgentSessionOptionsResult & { catalogListing?: AgentModelCatalogLiveListing } {
-    return {
-      models: this.models,
-      ...(this.models.length > 0 ? { listedModelIds: this.models.map((model) => model.id) } : {}),
-      current: this.reportedOptions(),
-      acceptsImages: true,
-      steering: 'queue',
-      ...(this.models.length > 0 ? { catalogListing: { models: this.models } } : {})
-    }
+    return mcodeLiveOptions(this)
   }
 
-  async setOption(key: string, value: string): Promise<Readonly<Record<string, string>>> {
-    if (key !== 'model' && key !== 'effort') {
-      throw new AgentSessionOptionRejectedError(
-        new Error(`minimax-code has no option named ${key}`)
-      )
-    }
-    if (
-      key === 'model' &&
-      value.trim().length > 0 &&
-      value !== 'default' &&
-      this.models.length > 0 &&
-      !this.models.some((model) => model.id === value)
-    ) {
-      throw new AgentSessionOptionRejectedError(new Error(`Unknown MiniMax Code model: ${value}`))
-    }
-    if (key === 'effort' && value.trim().length > 0) {
-      const model = this.options.get('model') ?? this.selectedModel
-      const row = this.models.find((entry) => entry.id === model)
-      if (row && row.efforts.length > 0 && !row.efforts.some((effort) => effort.value === value)) {
-        throw new AgentSessionOptionRejectedError(
-          new Error(`Unsupported effort for ${model}: ${value}`)
-        )
-      }
-    }
-    if (value.length === 0) {
-      this.options.delete(key)
-    } else {
-      this.options.set(key, value)
-    }
-    return Object.fromEntries(this.options)
+  setOption(key: string, value: string): Promise<Readonly<Record<string, string>>> {
+    return setMcodeSessionOption(this, key, value)
   }
 
   async applyPermissionMode(mode: McodePermissionMode): Promise<void> {
@@ -250,9 +222,15 @@ export class McodeSession {
   }
 
   async close(requested: boolean): Promise<ProviderProcessCloseResult> {
+    this.resumeCursor.cancel()
+    if (mcodeSessionKeptForQuit(this)) {
+      this.requestedClose ||= requested
+      return closeKeptMcodeSessionLocal(this)
+    }
     if (requested) {
       this.requestedClose = true
     }
+    this.providerTurns.stop()
     if (this.translator.isActive && this.nativeSessionId && !this.connection.closed) {
       await this.connection
         .call({
@@ -262,7 +240,7 @@ export class McodeSession {
         })
         .catch(() => {})
     }
-    this.permissions.close(requested ? 'agentEnded' : 'agentEnded')
+    this.permissions.close('agentEnded')
     return this.connection.close(
       new Error(requested ? 'MiniMax Code closed' : 'MiniMax Code event sink failed')
     )
