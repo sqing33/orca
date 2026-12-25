@@ -129,7 +129,7 @@ export abstract class RuntimeStructuredAgentHost extends RuntimeAgentLaunchServi
   }
 
   /** Custom MiniMax Code providers live in the account's mcode config, managed through its app-server. */
-  async minimaxCodeChannelAdmin() {
+  minimaxCodeChannelAdmin() {
     const settings = this.requireStore().getSettings()
     return createMcodeProviderAdminForHost({
       settings,

@@ -47,15 +47,15 @@ export function McodeChannelsSection({
     [environmentId]
   )
   const [state, setState] = useState<LoadState>({ status: 'loading' })
-  const [editing, setEditing] = useState<McdeChannel | null | undefined>(undefined)
-  const [deleting, setDeleting] = useState<McdeChannel | null>(null)
+  const [editing, setEditing] = useState<McodeChannel | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState<McodeChannel | null>(null)
   const [pending, setPending] = useState<'form' | 'delete' | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   const reload = useCallback(
     async (signal?: AbortSignal) => {
-      const result = await callRuntimeRpc<{ channels: McdeChannel[] }>(
+      const result = await callRuntimeRpc<{ channels: McodeChannel[] }>(
         requestTarget,
         'mcodeChannels.list',
         undefined,
@@ -89,7 +89,7 @@ export function McodeChannelsSection({
     setActionError(null)
     try {
       await (editing
-        ? callRuntimeRpc<{ channel: McdeChannel }>(requestTarget, 'mcodeChannels.update', {
+        ? callRuntimeRpc<{ channel: McodeChannel }>(requestTarget, 'mcodeChannels.update', {
             providerId: editing.id,
             name: value.name,
             baseUrl: value.baseUrl,
@@ -98,7 +98,7 @@ export function McodeChannelsSection({
             models: value.models,
             ...(value.apiKey ? { apiKey: value.apiKey } : {})
           })
-        : callRuntimeRpc<{ channel: McdeChannel }>(requestTarget, 'mcodeChannels.create', {
+        : callRuntimeRpc<{ channel: McodeChannel }>(requestTarget, 'mcodeChannels.create', {
             name: value.name,
             baseUrl: value.baseUrl,
             apiKey: value.apiKey ?? '',
