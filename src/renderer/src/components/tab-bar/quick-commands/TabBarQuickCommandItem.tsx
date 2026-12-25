@@ -20,8 +20,8 @@ type TabBarQuickCommandItemProps = {
   onHighlight?: () => void
   onActiveElementChange?: (element: HTMLDivElement | null) => void
   onRun: () => void
-  onEdit: () => void
-  onDelete: () => void
+  onEdit?: () => void
+  onDelete?: () => void
 }
 
 function stopRowSelect(event: MouseEvent | PointerEvent): void {
@@ -130,38 +130,42 @@ export function TabBarQuickCommandItem({
         >
           {status === 'copied' ? <Check className="size-3" /> : <Copy className="size-3" />}
         </button>
-        <button
-          type="button"
-          onPointerDown={stopRowSelect}
-          onClick={(event) => {
-            stopRowSelect(event)
-            onEdit()
-          }}
-          className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label={t(
-            'auto.components.tab.bar.TabBarQuickCommandsButton.15529ede69',
-            'Edit {{value0}}',
-            { value0: command.label }
-          )}
-        >
-          <Pencil className="size-3" />
-        </button>
-        <button
-          type="button"
-          onPointerDown={stopRowSelect}
-          onClick={(event) => {
-            stopRowSelect(event)
-            onDelete()
-          }}
-          className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
-          aria-label={t(
-            'auto.components.tab.bar.TabBarQuickCommandsButton.196593b6a9',
-            'Remove {{value0}}',
-            { value0: command.label }
-          )}
-        >
-          <Trash2 className="size-3" />
-        </button>
+        {onEdit ? (
+          <button
+            type="button"
+            onPointerDown={stopRowSelect}
+            onClick={(event) => {
+              stopRowSelect(event)
+              onEdit()
+            }}
+            className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            aria-label={t(
+              'auto.components.tab.bar.TabBarQuickCommandsButton.15529ede69',
+              'Edit {{value0}}',
+              { value0: command.label }
+            )}
+          >
+            <Pencil className="size-3" />
+          </button>
+        ) : null}
+        {onDelete ? (
+          <button
+            type="button"
+            onPointerDown={stopRowSelect}
+            onClick={(event) => {
+              stopRowSelect(event)
+              onDelete()
+            }}
+            className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-accent hover:text-destructive"
+            aria-label={t(
+              'auto.components.tab.bar.TabBarQuickCommandsButton.196593b6a9',
+              'Remove {{value0}}',
+              { value0: command.label }
+            )}
+          >
+            <Trash2 className="size-3" />
+          </button>
+        ) : null}
       </span>
     </div>
   )

@@ -15,6 +15,7 @@ const LazyTerminalQuickCommandDialog = lazyWithRetry(
   { reloadKey: 'tab-bar-terminal-quick-command-dialog' }
 )
 import {
+  getTerminalQuickCommandBody,
   getTerminalQuickCommandScope,
   isTerminalQuickCommandComplete
 } from '../../../../../shared/terminal/quick-commands/terminal-quick-commands'
@@ -38,6 +39,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
 import { terminalQuickCommandMatchesWorkspaceProject } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-project-scope'
+import { useProjectScriptQuickCommands } from '@/lib/terminal/quick-commands/use-project-script-candidates'
 
 type TabBarQuickCommandsButtonProps = {
   worktreeId: string
@@ -47,6 +49,36 @@ type TabBarQuickCommandsButtonProps = {
   onOverflowMenuOpenChange?: (next: boolean) => void
   /** False while CSS hides the ⋯ trigger, so the shortcut has no menu to open. */
   canOpenOverflowMenu?: () => boolean
+}
+
+function confirmAndRunProjectScript(
+  entry: HostedTerminalQuickCommand,
+  confirm: ReturnType<typeof useConfirmationDialog>,
+  t: ReturnType<typeof useTranslate>,
+  worktreeId: string,
+  groupId: string
+): void {
+  void confirm({
+    title: t('terminal.quickCommands.projectScript.confirmTitle', 'Run this project script?'),
+    description: [
+      entry.command.label,
+      getTerminalQuickCommandBody(entry.command),
+      t(
+        'terminal.quickCommands.projectScript.confirmBody',
+        'This command comes from the repository scripts/ folder.'
+      )
+    ].join('\n'),
+    confirmLabel: t('terminal.quickCommands.projectScript.confirmLabel', 'Run script')
+  }).then((confirmed) => {
+    if (confirmed) {
+      runQuickCommandInNewTab({
+        command: entry.command,
+        worktreeId,
+        groupId,
+        historyId: entry.key
+      })
+    }
+  })
 }
 
 export function TabBarQuickCommandsButton({
@@ -65,8 +97,14 @@ export function TabBarQuickCommandsButton({
   )
   const repos = useAppStoreKey('repos')
   const projectHostSetupProjection = useProjectHostSetupProjection()
-  const { executionHostId, hosts, refreshRemoteHost, remoteHostLoadFailed, remoteHostPending } =
-    useTerminalQuickCommandHosts(worktreeId)
+  const {
+    executionHostId,
+    executionEnvironmentId,
+    hosts,
+    refreshRemoteHost,
+    remoteHostLoadFailed,
+    remoteHostPending
+  } = useTerminalQuickCommandHosts(worktreeId)
   const confirm = useConfirmationDialog()
   // Floating terminals have a synthetic workspace ID without a repo; never treat that sentinel as a run target.
   const repoId = useMemo(() => {
@@ -76,6 +114,17 @@ export function TabBarQuickCommandsButton({
     const candidate = getRepoIdFromWorktreeId(worktreeId)
     return repos.some((r) => r.id === candidate) ? candidate : null
   }, [worktreeId, repos])
+
+  const projectScriptHostLabel = hosts.find((host) => host.hostId === executionHostId)?.label ?? ''
+  const { commands: projectScriptCommands, refresh: refreshProjectScripts } =
+    useProjectScriptQuickCommands(
+      worktreeId,
+      executionEnvironmentId,
+      repoId !== null,
+      executionHostId,
+      projectScriptHostLabel,
+      repoId
+    )
 
   const { repoCommands, globalCommands } = useMemo(() => {
     const repoList: HostedTerminalQuickCommand[] = []
@@ -109,14 +158,16 @@ export function TabBarQuickCommandsButton({
       const match =
         repoCommands.find((entry) => entry.key === recentId) ??
         globalCommands.find((entry) => entry.key === recentId) ??
+        projectScriptCommands.find((entry) => entry.key === recentId) ??
         repoCommands.find((entry) => entry.command.id === recentId) ??
-        globalCommands.find((entry) => entry.command.id === recentId)
+        globalCommands.find((entry) => entry.command.id === recentId) ??
+        projectScriptCommands.find((entry) => entry.command.id === recentId)
       if (match) {
         return match
       }
     }
-    return repoCommands[0] ?? globalCommands[0] ?? null
-  }, [repoCommands, globalCommands, recentId])
+    return repoCommands[0] ?? globalCommands[0] ?? projectScriptCommands[0] ?? null
+  }, [projectScriptCommands, repoCommands, globalCommands, recentId])
 
   const [editor, setEditor] = useState<
     | { mode: 'add'; command: TerminalQuickCommand; hostId: ExecutionHostId }
@@ -126,7 +177,7 @@ export function TabBarQuickCommandsButton({
   const hasOpenedEditor = useLatchedOpen(editor !== null)
   useQuickCommandEditorPresence(worktreeId, editor !== null)
 
-  const totalVisible = repoCommands.length + globalCommands.length
+  const totalVisible = repoCommands.length + globalCommands.length + projectScriptCommands.length
   const hasAnyCommands = totalVisible > 0
   const noopOverflowOpenChange = useMemo(() => () => {}, [])
   const handlesEmptyOverflowShortcut =
@@ -173,6 +224,10 @@ export function TabBarQuickCommandsButton({
   }
 
   const handleRun = (entry: HostedTerminalQuickCommand): void => {
+    if (entry.entryKind === 'project-script') {
+      confirmAndRunProjectScript(entry, confirm, t, worktreeId, groupId)
+      return
+    }
     runQuickCommandInNewTab({
       command: entry.command,
       worktreeId,
@@ -199,11 +254,15 @@ export function TabBarQuickCommandsButton({
           isFocused={isFocused}
           repoCommands={repoCommands}
           globalCommands={globalCommands}
+          projectScriptCommands={projectScriptCommands}
           mostRecent={mostRecent}
           addHosts={hosts}
           hostLoadFailed={remoteHostLoadFailed}
           hostOwnershipPending={remoteHostPending}
-          onMenuOpen={refreshRemoteHost}
+          onMenuOpen={() => {
+            refreshRemoteHost()
+            refreshProjectScripts()
+          }}
           onAddCommand={addRepoCommand}
           onEditCommand={(entry) =>
             setEditor({ mode: 'edit', command: entry.command, hostId: entry.hostId })

@@ -31,6 +31,7 @@ type TabBarQuickCommandsMenuProps = {
   isFocused: boolean
   repoCommands: readonly HostedTerminalQuickCommand[]
   globalCommands: readonly HostedTerminalQuickCommand[]
+  projectScriptCommands: readonly HostedTerminalQuickCommand[]
   mostRecent: HostedTerminalQuickCommand | null
   addHosts: readonly TerminalQuickCommandHost[]
   hostLoadFailed: boolean
@@ -46,6 +47,7 @@ export function TabBarQuickCommandsMenu({
   isFocused,
   repoCommands,
   globalCommands,
+  projectScriptCommands,
   mostRecent,
   addHosts,
   hostLoadFailed,
@@ -207,6 +209,7 @@ export function TabBarQuickCommandsMenu({
               menuOpen={menuOpen}
               repoCommands={repoCommands}
               globalCommands={globalCommands}
+              projectScriptCommands={projectScriptCommands}
               mostRecent={mostRecent}
               addHosts={addHosts}
               hostLoadFailed={hostLoadFailed}

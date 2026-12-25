@@ -6,6 +6,7 @@ import { useTranslate } from '@/i18n/use-translate'
 
 export function TabBarQuickCommandsList({
   commands,
+  firstProjectScriptCommand,
   firstGlobalCommand,
   selectedKey,
   query,
@@ -13,6 +14,7 @@ export function TabBarQuickCommandsList({
   renderCommand
 }: {
   commands: readonly HostedTerminalQuickCommand[]
+  firstProjectScriptCommand?: HostedTerminalQuickCommand | undefined
   firstGlobalCommand: HostedTerminalQuickCommand | undefined
   selectedKey: string
   query: string
@@ -51,6 +53,14 @@ export function TabBarQuickCommandsList({
           minimumRows={10}
           renderRow={(entry) => (
             <Fragment key={entry.key}>
+              {entry === firstProjectScriptCommand ? (
+                <>
+                  <CommandSeparator className="my-1" />
+                  <div className="px-2 pb-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t('terminal.quickCommands.projectScript.group', 'Project scripts (scripts/)')}
+                  </div>
+                </>
+              ) : null}
               {entry === firstGlobalCommand ? <CommandSeparator className="my-1" /> : null}
               {renderCommand(entry)}
             </Fragment>

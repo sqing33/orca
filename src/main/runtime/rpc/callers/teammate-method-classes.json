@@ -1385,7 +1385,8 @@
     "workspaceSpace.getAnalysisPage",
     "worktree.persistSortOrder",
     "worktree.releaseBotHome",
-    "worktree.resolveCallerParent"
+    "worktree.resolveCallerParent",
+    "terminal.listProjectScripts"
   ],
   "hostWindow": {
     "refused": ["terminal.reveal"],

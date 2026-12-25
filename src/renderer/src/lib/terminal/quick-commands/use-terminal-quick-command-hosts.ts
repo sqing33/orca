@@ -41,6 +41,8 @@ export type HostedTerminalQuickCommand = {
   hostId: ExecutionHostId
   hostLabel: string
   key: string
+  /** Set only for virtual entries discovered from `<worktree>/scripts`; they are not saved settings. */
+  entryKind?: 'project-script'
 }
 
 type TerminalQuickCommandHostState = {
@@ -113,6 +115,7 @@ export function useTerminalQuickCommandHosts(
   enabled = true
 ): {
   executionHostId: ExecutionHostId
+  executionEnvironmentId: string | null
   hosts: TerminalQuickCommandHost[]
   refreshRemoteHost: () => void
   remoteHostLoadFailed: boolean
@@ -222,6 +225,7 @@ export function useTerminalQuickCommandHosts(
 
   return {
     executionHostId,
+    executionEnvironmentId: remoteEnvironmentId,
     hosts,
     refreshRemoteHost,
     remoteHostLoadFailed,

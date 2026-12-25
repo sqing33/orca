@@ -19,6 +19,7 @@ export function TabBarQuickCommandsMenuContent({
   menuOpen,
   repoCommands,
   globalCommands,
+  projectScriptCommands,
   mostRecent,
   addHosts,
   hostLoadFailed,
@@ -36,6 +37,7 @@ export function TabBarQuickCommandsMenuContent({
   menuOpen: boolean
   repoCommands: readonly HostedTerminalQuickCommand[]
   globalCommands: readonly HostedTerminalQuickCommand[]
+  projectScriptCommands: readonly HostedTerminalQuickCommand[]
   mostRecent: HostedTerminalQuickCommand | null
   addHosts: readonly TerminalQuickCommandHost[]
   hostLoadFailed: boolean
@@ -56,8 +58,12 @@ export function TabBarQuickCommandsMenuContent({
   const commandListRef = useRef<HTMLDivElement | null>(null)
   const focusFrameRef = useRef<number | null>(null)
   const menuImeEnter = useImeEnterGestureOwnership()
-  const showSearch = repoCommands.length + globalCommands.length > 1
+  const showSearch = repoCommands.length + globalCommands.length + projectScriptCommands.length > 1
 
+  const filteredProjectScriptCommands = useMemo(
+    () => searchHostedTerminalQuickCommands(projectScriptCommands, query),
+    [projectScriptCommands, query]
+  )
   const filteredRepoCommands = useMemo(
     () => searchHostedTerminalQuickCommands(repoCommands, query),
     [repoCommands, query]
@@ -67,8 +73,8 @@ export function TabBarQuickCommandsMenuContent({
     [globalCommands, query]
   )
   const filteredVisibleCommands = useMemo(
-    () => [...filteredRepoCommands, ...filteredGlobalCommands],
-    [filteredRepoCommands, filteredGlobalCommands]
+    () => [...filteredProjectScriptCommands, ...filteredRepoCommands, ...filteredGlobalCommands],
+    [filteredProjectScriptCommands, filteredRepoCommands, filteredGlobalCommands]
   )
   const commandValue = useMemo(() => {
     const activeValue =
@@ -159,14 +165,22 @@ export function TabBarQuickCommandsMenuContent({
       onHighlight={() => setCommandValueOverride(entry.key)}
       onActiveElementChange={attachActiveCommand}
       onRun={() => onRunAndClose(entry)}
-      onEdit={() => {
-        onCloseMenu()
-        onEditCommand(entry)
-      }}
-      onDelete={() => {
-        onCloseMenu()
-        onDeleteCommand(entry)
-      }}
+      onEdit={
+        entry.entryKind === 'project-script'
+          ? undefined
+          : () => {
+              onCloseMenu()
+              onEditCommand(entry)
+            }
+      }
+      onDelete={
+        entry.entryKind === 'project-script'
+          ? undefined
+          : () => {
+              onCloseMenu()
+              onDeleteCommand(entry)
+            }
+      }
     />
   )
 
@@ -268,6 +282,7 @@ export function TabBarQuickCommandsMenuContent({
         ) : null}
         <TabBarQuickCommandsList
           commands={filteredVisibleCommands}
+          firstProjectScriptCommand={filteredProjectScriptCommands[0]}
           firstGlobalCommand={
             filteredRepoCommands.length > 0 ? filteredGlobalCommands[0] : undefined
           }
