@@ -54,7 +54,6 @@ import {
 } from '../../../codex/configuration/homes/codex-pane-account-registry'
 import { createHostAutomaticSwitchAdapters } from './automatic-switch-host-adapters'
 import { isWslGuestProcessAsync } from '../../../wsl/filesystem/wsl-guest-windows-drive-path'
-import { createMcodeProviderAdminForHost } from '../../../minimax-code/app-server/provider-admin-host'
 
 type TabGroupLayout = OrcaRuntimeWithPruneMobileSessionTabGroupLayout
 
@@ -126,16 +125,6 @@ export abstract class RuntimeStructuredAgentHost extends RuntimeAgentLaunchServi
   async structuredAgentModelCatalog() {
     return (await ensureStructuredAgentModelCatalogOwner(this.structuredAgentCatalogDependencies()))
       .modelCatalog
-  }
-
-  /** Custom MiniMax Code providers live in the account's mcode config, managed through its app-server. */
-  minimaxCodeChannelAdmin() {
-    const settings = this.requireStore().getSettings()
-    return createMcodeProviderAdminForHost({
-      settings,
-      launchEnvironment: (value) => this.structuredAgentLaunchEnv('minimax-code', value),
-      findAccountHome: () => this.structuredAccountHomes.resolve('minimax-code', 'catalog')
-    })
   }
 
   getAutomaticSwitchRuntime() {

@@ -27,6 +27,9 @@ import {
 } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { MCODE_MINIMUM_VERSIONS } from '../app-server/protocol'
+import type { McodeDesktopAuthContext } from '../app-server/desktop-auth'
+import { resolveMcodeDesktopAuth } from '../app-server/desktop-auth'
+import { preparePresetMcodeOverlay } from '../../preset-providers/preset-mcode-overlay'
 
 export type McodeRegion = 'cn' | 'global'
 
@@ -40,6 +43,10 @@ export type McodeResolvedLaunch = {
   resumeSessionId?: string
   /** The app-server's own workspace, always the chat's launch folder. */
   workspace: string
+  /** Orca-owned data directory carrying preset provider rows; absent keeps the account's own. */
+  dataDir?: string
+  /** Desktop sign-in handed to an Orca-owned directory; never part of the child environment. */
+  authContext?: McodeDesktopAuthContext
 }
 
 export type McodeLaunchPartDeps = {
@@ -124,7 +131,8 @@ export function mcodeLaunchPart(
     const accountHome = requireLegacyAgentSessionAccountHome(record.accountHome)
     const cwd = await basis.launchDirectory()
     const envIn = await basis.environment()
-    const env = { ...envIn, MINIMAX_DATA_DIR: accountHome.path || join(homedir(), '.minimax') }
+    const desktopDir = accountHome.path || join(homedir(), '.minimax')
+    const env = { ...envIn, MINIMAX_DATA_DIR: desktopDir }
     const {
       command,
       prefixArgs,
@@ -136,9 +144,20 @@ export function mcodeLaunchPart(
       refreshEnvironmentAfterMiss: basis.refreshAfterMissingProgram,
       resolveWorkingDirectory: () => cwd
     })
+    const region = mcodeRegion(resolvedEnv)
+    let dataDir: string | undefined
+    let authContext: McodeDesktopAuthContext | undefined
+    const overlay = await preparePresetMcodeOverlay(desktopDir).catch(() => undefined)
+    if (overlay?.dataDir) {
+      const desktopAuth = await resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
+      if (desktopAuth) {
+        dataDir = overlay.dataDir
+        authContext = desktopAuth
+      }
+    }
     const launchEnv = {
       ...resolvedEnv,
-      MINIMAX_DATA_DIR: accountHome.path || join(homedir(), '.minimax')
+      MINIMAX_DATA_DIR: dataDir ?? desktopDir
     }
     const launchVersion = await checkMcodeVersion(
       { command, prefixArgs, cwd, env: launchEnv },
@@ -161,10 +180,11 @@ export function mcodeLaunchPart(
         prefixArgs,
         cwd,
         env: launchEnv,
-        region: mcodeRegion(launchEnv),
+        region,
         previous,
         ...(resumeSessionId ? { resumeSessionId } : {}),
-        workspace: cwd
+        workspace: cwd,
+        ...(dataDir && authContext ? { dataDir, authContext } : {})
       },
       env: launchEnv,
       inheritedEnvToDelete: []
@@ -188,7 +208,10 @@ export function mcodeAppServerLaunch(resolved: McodeResolvedLaunch): {
       '--workspace',
       resolved.workspace,
       '--region',
-      resolved.region
+      resolved.region,
+      ...(resolved.dataDir && resolved.authContext
+        ? ['--data-dir', resolved.dataDir, '--auth-mode', 'desktop']
+        : [])
     ],
     cwd: resolved.cwd,
     env: resolved.env

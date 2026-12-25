@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { agentModelCatalogInputStamp } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'
+import { claudePresetCatalogStamp } from '../structured/launch/claude-preset-models'
 
 export async function claudeModelCatalogInputStamp(
   input: Pick<
@@ -28,7 +29,7 @@ export async function claudeModelCatalogInputStamp(
   ) {
     return undefined
   }
-  return agentModelCatalogInputStamp({
+  const stamp = await agentModelCatalogInputStamp({
     ...input,
     configFiles: [
       join(input.configDir, 'settings.json'),
@@ -37,4 +38,5 @@ export async function claudeModelCatalogInputStamp(
     ],
     credentialFiles: [join(input.configDir, '.credentials.json')]
   })
+  return stamp === undefined ? undefined : `${stamp}${await claudePresetCatalogStamp()}`
 }

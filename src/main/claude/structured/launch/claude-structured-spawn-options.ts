@@ -11,6 +11,7 @@ import {
   restoredClaudeStructuredSessionOptions
 } from './claude-structured-options'
 import type { ClaudeCliFlagFact } from '../../cli-capabilities/claude-cli-flag-support'
+import { noteClaudeSessionPreset } from './claude-preset-models'
 
 /** Saved choices replace configured flags so the CLI receives each flag once. */
 function withoutConfiguredFlag(
@@ -35,6 +36,7 @@ export type ClaudeStructuredSpawnOptions = {
   suggestionsAllowed?: boolean
   /** Background compaction value baked into launch settings, when any. */
   backgroundCompactionApplied?: boolean
+  preset?: Pick<ClaudeStructuredLaunch, 'presetProvider' | 'presetProviderIds'>
 } & Partial<Pick<ClaudeSession, 'cliFlag' | 'flagSettingsControl'>>
 
 /** Pass SDK-valid saved choices through; let the installed CLI reject unsupported values. */
@@ -127,8 +129,9 @@ export function adoptClaudeStructuredSpawnOptions(
   const { extraArgs, permissionMode } = spawn.sdkOptions
   // A configured `--model` in the agent's arguments survives when the chat saved none.
   const configuredModel = typeof extraArgs?.model === 'string' ? extraArgs.model : undefined
+  noteClaudeSessionPreset(session, spawn.preset)
   session.launchIntent = {
-    model: spawn.sdkOptions.model ?? configuredModel,
+    model: spawn.options.get('model') ?? spawn.sdkOptions.model ?? configuredModel,
     permissionMode: claudeLaunchSkipsPermissions(spawn.sdkOptions)
       ? 'bypassPermissions'
       : permissionMode
@@ -148,8 +151,8 @@ export function adoptClaudeStructuredSpawnOptions(
   if (fastMode !== undefined && !spawn.fastModeAtStart) {
     session.appliedInputOptions.set('fastMode', fastMode)
   }
-  const model = spawn.options.get('model')
-  if (model !== undefined) {
+  const model = spawn.sdkOptions.model ?? spawn.options.get('model')
+  if (typeof model === 'string') {
     session.translator?.modelWritten(model)
   }
 }

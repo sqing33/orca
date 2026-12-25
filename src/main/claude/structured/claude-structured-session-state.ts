@@ -155,8 +155,7 @@ export type ClaudeSession = ClaudeHeldSendState & {
   fullAccessRefusalNoticeId?: string
   /** This process's warning rows: a random id and a count, so each is a new row at the bottom. */
   fullAccessRefusalNotices?: { process: string; count: number }
-  /** Counts permission mode requests, so a fallback written after Claude answers never lands
-   *  over a newer request. */
+  /** Counts permission mode requests; a later fallback never lands over a newer one. */
   permissionModeRequests?: number
   /** The startup `get_settings` read; settles once its facts are recorded, never rejects. */
   startupSettings?: Promise<void>

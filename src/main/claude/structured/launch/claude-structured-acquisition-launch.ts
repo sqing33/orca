@@ -42,6 +42,7 @@ import {
   claudeStructuredSpawnOptions,
   type ClaudeStructuredSpawnOptions
 } from './claude-structured-spawn-options'
+import { applyClaudePresetProviderToLaunch } from './claude-preset-models'
 import {
   cancelClaudeAcquisitionAttempt,
   type ClaudeAcquisitionAttempt,
@@ -199,11 +200,12 @@ export async function resolveClaudeAcquisitionLaunch(args: {
       effortFlag,
       flagSettingsControl
     })
+    const preset = await applyClaudePresetProviderToLaunch(launch, sdkOptions, savedOptions.options)
     // Each suggestion is a model request only this launch option stops, so no reader leaves it out.
     if (!callbacks.promptSuggestionsRead?.(sessionId)) {
       delete sdkOptions.promptSuggestions
     }
-    if (target) {
+    if (target && !launch.presetProvider) {
       const recipe = launch.accountRecipe
       if (!recipe || recipe.home !== launch.claudeConfigDir) {
         throw launchAccountFencedError()
@@ -252,7 +254,8 @@ export async function resolveClaudeAcquisitionLaunch(args: {
     return {
       ...launch,
       options: sdkOptions,
-      savedOptions: { ...savedOptions, cliFlag: launch.cliFlag, flagSettingsControl }
+      savedOptions: { ...savedOptions, cliFlag: launch.cliFlag, flagSettingsControl },
+      presetProviderIds: preset.providerIds
     }
   })
 }

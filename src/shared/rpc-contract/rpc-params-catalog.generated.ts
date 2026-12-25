@@ -134,11 +134,6 @@ import {
   AntigravityUnheldTerminalsParams
 } from './accounts/antigravity-accounts-params'
 import {
-  CreateMcodeChannelParams,
-  RemoveMcodeChannelParams,
-  UpdateMcodeChannelParams
-} from './accounts/mcode-channels-params'
-import {
   UsageCredentialApiKeyParams,
   UsageCredentialSessionCookieParams
 } from './accounts/usage-credentials-params'
@@ -920,6 +915,14 @@ import {
   PreflightDetectRemoteWindowsTerminalCapabilities,
   PreflightProjectAgentDetection
 } from './preflight/preflight-params'
+import {
+  PresetProviderListModelsParams,
+  PresetProviderListParams,
+  PresetProviderRemoveParams,
+  PresetProviderSetAgentModelsParams,
+  PresetProviderSetClaudeSubagentModelParams,
+  PresetProviderUpsertParams
+} from './preset-providers-params'
 import {
   ProjectHostSetupClone,
   ProjectHostSetupCreate,
@@ -2266,10 +2269,6 @@ export const RPC_PARAMS_BY_METHOD = {
   'managedServer.update': ManagedServerUpdate,
   'markdown.readTab': ReadMarkdownTab,
   'markdown.saveTab': SaveMarkdownTab,
-  'mcodeChannels.create': CreateMcodeChannelParams,
-  'mcodeChannels.list': null,
-  'mcodeChannels.remove': RemoveMcodeChannelParams,
-  'mcodeChannels.update': UpdateMcodeChannelParams,
   'mcpServers.add': McpServerAdd,
   'mcpServers.agentFiles.allow': McpServerAgentFilesAllow,
   'mcpServers.cancelProblems': McpServerProblemsCancel,
@@ -2449,6 +2448,12 @@ export const RPC_PARAMS_BY_METHOD = {
     PreflightDetectRemoteWindowsTerminalCapabilities,
   'preflight.installedAgents': PreflightAgentDetection,
   'preflight.refreshAgents': PreflightAgentRefresh,
+  'presetProviders.list': PresetProviderListParams,
+  'presetProviders.listModels': PresetProviderListModelsParams,
+  'presetProviders.remove': PresetProviderRemoveParams,
+  'presetProviders.save': PresetProviderUpsertParams,
+  'presetProviders.setAgentModels': PresetProviderSetAgentModelsParams,
+  'presetProviders.setClaudeSubagentModel': PresetProviderSetClaudeSubagentModelParams,
   'project.checkSecretsReadiness': ProjectSecretsReadinessCheck,
   'project.deleteSecretBinding': ProjectSecretBindingDelete,
   'project.list': ProjectList,

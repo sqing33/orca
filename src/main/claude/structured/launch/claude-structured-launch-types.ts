@@ -60,6 +60,10 @@ export type ClaudeStructuredLaunch = {
   /** Host opt-in for Claude's native `precomputeCompactionEnabled` flag; false disables it at spawn,
    *  true enables it after startup settings unless a non-flag Claude settings source opted out. */
   backgroundCompaction?: boolean
+  /** Set when this process runs against an Orca preset provider instead of Claude's own account. */
+  presetProvider?: { providerId: string; slug: string; modelId: string }
+  /** Preset providers whose Claude model bindings were current at this process's start. */
+  presetProviderIds?: ReadonlySet<string>
 }
 
 export type ClaudeStructuredInvocation = {

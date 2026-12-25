@@ -106,7 +106,8 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
           this.deps.logger.warn(message, {
             scope: 'minimax-code-app-server',
             sessionId: id
-          })
+          }),
+        ...(launch.authContext ? { authContext: launch.authContext } : {})
       })
       const generation = randomUUID()
       const sessionDeps: McodeSessionDeps = {

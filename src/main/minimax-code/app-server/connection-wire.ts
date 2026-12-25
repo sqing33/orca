@@ -1,6 +1,7 @@
 // Wire types, errors and payload helpers shared by the app-server connection and frame exchange.
 
 import { MCODE_API_PREFIX, asRecord, asString } from './protocol'
+import type { McodeDesktopAuthContext } from './desktop-auth'
 
 export const MCODE_MAX_LINE_BYTES = 16 * 1024 * 1024
 export const MCODE_MAX_QUEUED_WRITE_BYTES = 4 * MCODE_MAX_LINE_BYTES
@@ -40,6 +41,8 @@ export type McodeConnectionOptions = {
   onExit?: (error: Error, context: { expected: boolean; exit: unknown }) => void
   onClose?: (error: Error) => void
   onDiagnostic?: (message: string) => void
+  /** Desktop-mode sign-in for an Orca-owned data directory; absent leaves the app-server's own. */
+  authContext?: McodeDesktopAuthContext
 }
 
 export type McodeStreamCallbacks = {
