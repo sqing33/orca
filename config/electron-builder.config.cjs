@@ -396,6 +396,8 @@ module.exports = {
     '!.build{,/**/*}',
     // Worktree-local build, typecheck, test, and lint caches are development inputs.
     '!.cache{,/**/*}',
+    // Nested git worktrees under this folder are full checkouts (GBs of build output) and must never enter app.asar.
+    '!.git-worktree-flow{,/**/*}',
     '!.tmp{,/**/*}',
     '!.mcp.json',
     '!docs{,/**/*}',
