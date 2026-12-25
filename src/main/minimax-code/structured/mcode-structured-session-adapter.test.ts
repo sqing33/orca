@@ -8,6 +8,7 @@ import { asRecord, asString } from '../app-server/protocol'
 import type { StructuredAgentSessionEventSink } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type { StructuredAgentSessionTransition } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-transition'
 import type { StructuredAgentSessionLifecycleEvent } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
+import type { AgentChildWorkEvidence } from '../../../shared/agent-status/child-work/agent-status-child-work-evidence'
 import { recordingStructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/testing/structured-agent-session-logger.test-fixture'
 import { createLegacyProviderTimelineIdentityScheme } from '../../native-chat/agent-session-timeline/provider-timeline-identity'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -103,6 +104,16 @@ function hasRequestOpen(transitions: StructuredAgentSessionTransition[]): boolea
   )
 }
 
+async function until(predicate: () => boolean, timeoutMs = 5_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() > deadline) {
+      throw new Error('timed out waiting for the background command evidence')
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
 function userMessage(text: string) {
   return {
     kind: 'message' as const,
@@ -120,6 +131,7 @@ async function setup(
   const log = join(dir, 'requests.ndjson')
   const state = join(dir, 'sessions.json')
   const lifecycle: StructuredAgentSessionLifecycleEvent[] = []
+  const evidence: AgentChildWorkEvidence[] = []
   const sink = recordingSink()
   const adapter = new McodeStructuredSessionAdapter({
     resolveLaunch: async ({ identity }) => {
@@ -140,7 +152,8 @@ async function setup(
       }
     },
     logger: recordingStructuredAgentSessionLogger().logger,
-    onLifecycle: (event) => lifecycle.push(event)
+    onLifecycle: (event) => lifecycle.push(event),
+    onChildWorkEvidence: (_sessionId, items) => evidence.push(...items)
   })
   const identity = {
     sessionId: 'session-1',
@@ -163,7 +176,7 @@ async function setup(
     acquisitionGeneration: acquisition.acquisitionGeneration,
     signal: new AbortController().signal
   })
-  return { adapter, dir, log, lifecycle, sink, identity, acquisition, opened }
+  return { adapter, dir, log, lifecycle, evidence, sink, identity, acquisition, opened }
 }
 
 describe('McodeStructuredSessionAdapter', () => {
@@ -356,6 +369,41 @@ describe('McodeStructuredSessionAdapter', () => {
     expect(requests.some((frame) => String(frame.url).endsWith('/session/mvs_fake_1/resume'))).toBe(
       true
     )
+    expect(await adapter.closeSession('session-1')).toBe(true)
+  })
+
+  it('shows a background command while it runs and ends it when the task settles', async () => {
+    const { adapter, evidence } = await setup('background-command')
+    const outcome = await adapter.dispatch({
+      sessionId: 'session-1',
+      clientMessageId: 'client-bg-command',
+      fence: 7,
+      body: userMessage('BACKGROUND-COMMAND')
+    })
+    expect(outcome.state).toBe('accepted')
+    await until(() => evidence.some((item) => item.type === 'live'))
+    expect(evidence.filter((item) => item.type === 'live')).toEqual([
+      expect.objectContaining({
+        type: 'live',
+        child: expect.objectContaining({
+          handle: { idKind: 'task_id', id: 'bg_cmd_1' },
+          kind: 'command',
+          residency: 'background',
+          state: 'working',
+          description: 'Build the desktop installer',
+          stoppable: true
+        })
+      })
+    ])
+    await until(() => !adapter.holdsDispatch('session-1'))
+    await until(() => evidence.some((item) => item.type === 'ended'))
+    expect(evidence.filter((item) => item.type === 'ended')).toEqual([
+      expect.objectContaining({
+        type: 'ended',
+        outcome: 'succeeded',
+        handle: { idKind: 'task_id', id: 'bg_cmd_1' }
+      })
+    ])
     expect(await adapter.closeSession('session-1')).toBe(true)
   })
 })

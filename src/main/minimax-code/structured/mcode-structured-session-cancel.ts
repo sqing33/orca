@@ -46,6 +46,15 @@ export function stopMcodeBackgroundTasks(sessions: McodeSessions) {
     if (!session || session.input.fence !== input.fence) {
       return { cancelled: false }
     }
-    return session.subagents.stop(input.taskIds, input.acknowledge)
+    const commands = input.taskIds.filter((id) => session.backgroundTasks.owns(id))
+    const children = input.taskIds.filter((id) => !session.backgroundTasks.owns(id))
+    const stoppedCommands = await session.backgroundTasks.stop(commands, input.acknowledge)
+    const stoppedChildren = await session.subagents.stop(children, input.acknowledge)
+    return {
+      cancelled: stoppedCommands.cancelled || stoppedChildren.cancelled,
+      ...(stoppedCommands.stillRunning || stoppedChildren.stillRunning
+        ? { stillRunning: true as const }
+        : {})
+    }
   }
 }

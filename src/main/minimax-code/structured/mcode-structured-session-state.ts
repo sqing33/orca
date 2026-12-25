@@ -33,6 +33,7 @@ import { McodeTimelineTranslator } from './mcode-structured-events'
 import { McodeProviderTurnWatcher } from './mcode-structured-provider-turns'
 import { McodePermissions } from './mcode-permissions'
 import { openMcodeSubagents, type McodeSubagents } from './mcode-subagents-session'
+import { openMcodeBackgroundTasks, type McodeBackgroundTasks } from './mcode-background-tasks'
 import { mcodeExitFailure } from './mcode-structured-session-teardown'
 
 export type McodePermissionMode = 'ask' | 'full-access' | 'own'
@@ -48,6 +49,7 @@ export class McodeSession {
   readonly translator = new McodeTimelineTranslator()
   readonly permissions: McodePermissions
   readonly subagents: McodeSubagents
+  readonly backgroundTasks: McodeBackgroundTasks
   readonly options = new Map<string, string>()
   readonly startupFailure = Promise.withResolvers<never>()
   agentName = MCODE_DEFAULT_AGENT
@@ -119,6 +121,12 @@ export class McodeSession {
       deps: this.deps,
       nativeSessionId: () => this.nativeSessionId,
       lane: this.lane
+    })
+    this.backgroundTasks = openMcodeBackgroundTasks({
+      connection,
+      acquire: input,
+      deps: this.deps,
+      nativeSessionId: () => this.nativeSessionId
     })
     for (const [key, value] of Object.entries(input.options ?? {})) {
       if ((key === 'model' || key === 'effort') && typeof value === 'string') {
@@ -251,6 +259,7 @@ export class McodeSession {
     }
     this.permissions.close('agentEnded')
     this.subagents.dispose(true)
+    this.backgroundTasks.dispose(true)
     return this.connection.close(
       new Error(requested ? 'MiniMax Code closed' : 'MiniMax Code event sink failed')
     )
@@ -277,6 +286,7 @@ export class McodeSession {
     }
     this.permissions.close('agentEnded')
     this.subagents.dispose(true)
+    this.backgroundTasks.dispose(true)
     try {
       this.lane.finalize({
         type: 'session.ended',

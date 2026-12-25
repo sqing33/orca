@@ -26,6 +26,8 @@ let activeStream = null
 const eventStreamIds = []
 let nextRpcId = 0
 const subagents = createFakeSubagents()
+const backgroundCommands = new Map()
+const BACKGROUND_COMMAND_END_AFTER_MS = 200
 
 function log(entry) {
   if (logFile) {
@@ -167,6 +169,64 @@ function messageStream(frame, sessionId, body) {
       })
       return
     }
+    if (content.includes('BACKGROUND-COMMAND')) {
+      const taskId = 'bg_cmd_1'
+      backgroundCommands.set(taskId, {
+        sessionId,
+        description: 'Build the desktop installer',
+        command: 'pnpm build:desktop',
+        createdAt: Date.now()
+      })
+      emit({
+        type: 6,
+        agent_message_chunk: {
+          msg_id: 'msg-assistant-bg-cmd',
+          role: 'assistant',
+          turn_id: turnId,
+          tool_calls: [
+            {
+              tool_name: 'bash',
+              tool_call_id: 'call_bg_cmd_1',
+              tool_call_status: 2,
+              tool_call_args: JSON.stringify({
+                command: 'pnpm build:desktop',
+                description: 'Build the desktop installer',
+                run_in_background: true
+              }),
+              tool_call_result_data: JSON.stringify({
+                content: [
+                  {
+                    type: 'text',
+                    text: `<bash_background task_id="${taskId}">\nPurpose: Build the desktop installer\n</bash_background>`
+                  }
+                ],
+                details: {
+                  description: 'Build the desktop installer',
+                  status: 'started',
+                  task_id: taskId
+                }
+              })
+            }
+          ]
+        }
+      })
+      emit({
+        type: 2,
+        agent_message: {
+          msg_id: 'msg-assistant-bg-cmd',
+          role: 'assistant',
+          msg_type: 1,
+          msg_content: 'started',
+          turn_id: turnId
+        }
+      })
+      done('finished')
+      sendGlobalEvent('background_task.updated', { sessionId, taskId })
+      setTimeout(() => {
+        sendGlobalEvent('background_task.updated', { sessionId, taskId })
+      }, BACKGROUND_COMMAND_END_AFTER_MS + 100)
+      return
+    }
     if (content.includes('SPAWN')) {
       subagents.spawn(emit, sessionId, turnId, content)
       done('finished')
@@ -265,6 +325,22 @@ function messageStream(frame, sessionId, body) {
     }
   })
   void workspace
+}
+
+function backgroundCommandRow(taskId, task) {
+  const ended = Date.now() - task.createdAt >= BACKGROUND_COMMAND_END_AFTER_MS
+  return {
+    task_id: taskId,
+    owner_session_id: task.sessionId,
+    display_name: task.description,
+    status: ended ? 3 : 1,
+    is_deleted: false,
+    created_at: task.createdAt,
+    updated_at: Date.now(),
+    started_at: task.createdAt,
+    command: task.command,
+    ...(ended ? { ended_at: Date.now(), exit_code: 0 } : {})
+  }
 }
 
 function sendGlobalEvent(type, payload) {
@@ -428,6 +504,21 @@ function handleFrame(frame) {
       return respondJson(frame, { error: 'not found' }, 404)
     }
     return respondJson(frame, { messages, has_more: false })
+  }
+  if (method === 'GET' && /^\/session\/[^/]+\/background-tasks$/.test(path)) {
+    const sessionId = decodeURIComponent(path.split('/')[2])
+    const items = [...backgroundCommands.entries()]
+      .filter(([, task]) => task.sessionId === sessionId)
+      .map(([taskId, task]) => backgroundCommandRow(taskId, task))
+    return respondJson(frame, { items })
+  }
+  if (method === 'GET' && /^\/session\/[^/]+\/background-tasks\/[^/]+$/.test(path)) {
+    const taskId = decodeURIComponent(path.split('/')[4])
+    const task = backgroundCommands.get(taskId)
+    if (!task) {
+      return respondJson(frame, { error: 'not found' }, 404)
+    }
+    return respondJson(frame, { task: backgroundCommandRow(taskId, task) })
   }
   if (method === 'POST' && /^\/session\/[^/]+\/background-tasks\/[^/]+\/stop$/.test(path)) {
     const parts = path.split('/')

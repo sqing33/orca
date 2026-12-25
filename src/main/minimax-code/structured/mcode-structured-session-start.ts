@@ -115,6 +115,7 @@ export async function startMcodeSession(
     session.options.delete('effort')
   }
   session.providerTurns.start()
+  void session.backgroundTasks.hydrate()
   if (reattached) {
     await waitStart(session, reattachMcodeTurn(session, keptWork, signal), signal)
   }
