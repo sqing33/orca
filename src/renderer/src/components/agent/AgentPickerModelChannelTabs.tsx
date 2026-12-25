@@ -74,7 +74,10 @@ export function AgentPickerModelChannelTabs({
             <TabsTrigger
               key={channel.id}
               value={channel.id}
-              onMouseDown={(event) => event.preventDefault()}
+              onMouseDown={(event) => {
+                event.preventDefault()
+                onChange(channel.id)
+              }}
             >
               {channel.label}
             </TabsTrigger>

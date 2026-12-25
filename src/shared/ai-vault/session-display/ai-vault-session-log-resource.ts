@@ -75,7 +75,9 @@ const logFileResolvers = {
   kiro: (filePath) =>
     kiroV3TranscriptPathForManifest(filePath) || kiroTranscriptPathForMetadata(filePath) || null,
   // Compressed .jsonl.zstd DSH logs cannot open as plain text in Monaco; match Codex's .jsonl-only policy.
-  dsh: jsonlLog
+  dsh: jsonlLog,
+  // MiniMax Code History rows live in the Orca journal, not a standalone transcript file.
+  'minimax-code': () => null
 } satisfies Record<AiVaultAgent, LogFileResolver>
 
 export function aiVaultSessionLogFilePath(
