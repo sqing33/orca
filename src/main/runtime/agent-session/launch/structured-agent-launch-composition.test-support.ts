@@ -49,6 +49,7 @@ export type LaunchTestSources = {
   resolveCommandSettings?: () => StructuredAgentCommandSettings
   prepareVisuals?: PrepareNativeChatVisuals
   resolveInstructions?: StructuredAgentLaunchSources['resolveInstructions']
+  resolveGlobalInstructions?: StructuredAgentLaunchSources['resolveGlobalInstructions']
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
   resolveToolServers?: StructuredAgentLaunchSources['resolveToolServers']
@@ -99,6 +100,9 @@ function launchSources(deps: LaunchTestSources): StructuredAgentLaunchSources {
     ...(deps.resolveCommandSettings ? { resolveCommandSettings: deps.resolveCommandSettings } : {}),
     ...(deps.prepareVisuals ? { prepareVisuals: deps.prepareVisuals } : {}),
     ...(deps.resolveInstructions ? { resolveInstructions: deps.resolveInstructions } : {}),
+    ...(deps.resolveGlobalInstructions
+      ? { resolveGlobalInstructions: deps.resolveGlobalInstructions }
+      : {}),
     ...(deps.refreshAfterMissingProgram
       ? { refreshAfterMissingProgram: deps.refreshAfterMissingProgram }
       : {}),

@@ -13,7 +13,7 @@ import { serializedAgentModelCatalogListing } from './agent-model-catalog-listin
 import { configuredDeclarationModels } from './agent-model-catalog-models'
 import { AgentModelCatalogInternPool } from './agent-model-catalog-intern'
 import { isStructuredAgentId } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { isRecord } from '../../../shared/agent-status/child-work/agent-status-child-work-value-guards'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 
 const compressZstd = promisify(zstdCompress)
 const decompressZstd = promisify(zstdDecompress)
@@ -56,7 +56,7 @@ export async function decodeCatalogRowJson(raw: string): Promise<string> {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return isRecord(value) ? value : null
+  return isPlainRecord(value) ? value : null
 }
 
 function text(value: unknown): string | null {
@@ -72,6 +72,16 @@ function parseChoice(value: unknown): AgentSessionOptionChoice | null {
   }
   const description = text(row?.description)
   return { value: choice, label, ...(description ? { description } : {}) }
+}
+
+function parseModelChannel(value: unknown): AgentSessionModelOption['channel'] {
+  const row = asRecord(value)
+  const id = text(row?.id)
+  if (!row || !id) {
+    return undefined
+  }
+  const label = text(row.label)
+  return { id, ...(label ? { label } : {}) }
 }
 
 function parseModel(value: unknown): AgentSessionModelOption | null {
@@ -93,9 +103,11 @@ function parseModel(value: unknown): AgentSessionModelOption | null {
   const description = text(row.description)
   const defaultEffort = text(row.defaultEffort)
   const resolvedModel = text(row.resolvedModel)
+  const channel = parseModelChannel(row.channel)
   return {
     id,
     label,
+    ...(channel ? { channel } : {}),
     ...(resolvedModel ? { resolvedModel } : {}),
     ...(row.effortsKnown === false ? { effortsKnown: false as const } : {}),
     ...(description ? { description } : {}),

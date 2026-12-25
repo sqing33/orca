@@ -31,6 +31,9 @@ export const HOST_ANTIGRAVITY_CHAT_NAMING_SETTING_RUNTIME_CAPABILITY =
 // settings.update accepts chatNaming (conversationName recipe/model/custom command), so remote & WSL hosts configure chat naming (#72122).
 export const HOST_CHAT_NAMING_RECIPE_SETTING_RUNTIME_CAPABILITY = 'settings.chat-naming.v1' as const
 
+// Older hosts lack the reasoning translation service and provider key RPCs.
+export const REASONING_TRANSLATION_RUNTIME_CAPABILITY = 'reasoning-translation.v1' as const
+
 // Older orcads reject --reclaim-stale-lock; without this capability offer manual instructions.
 export const ORCAD_STALE_LOCK_RECLAIM_RUNTIME_CAPABILITY = 'orcad.stale-lock-reclaim.v1' as const
 
@@ -72,6 +75,7 @@ export const ORCAD_RUNTIME_CAPABILITIES = [
   HOST_CHAT_AUTO_NAME_SETTING_RUNTIME_CAPABILITY,
   HOST_ANTIGRAVITY_CHAT_NAMING_SETTING_RUNTIME_CAPABILITY,
   HOST_CHAT_NAMING_RECIPE_SETTING_RUNTIME_CAPABILITY,
+  REASONING_TRANSLATION_RUNTIME_CAPABILITY,
   ORCAD_PEER_DESKTOPS_RUNTIME_CAPABILITY,
   ORCAD_IDLE_PASSIVE_CLIENTS_RUNTIME_CAPABILITY,
   ORCAD_IDLE_PASSIVE_CONTROL_RUNTIME_CAPABILITY

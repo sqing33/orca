@@ -7,6 +7,7 @@ import { claudeLaunchPermissions } from '../permissions/claude-structured-inboun
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
 import { claudeSessionStateEndsTurn } from '../turns/claude-session-state-turn-over'
+import { reportClaudeHeldSends } from '../dispatch/claude-held-send-reports'
 import { settleClaudeTurnEndWaiters } from '../turns/claude-request-end-wait'
 import * as proof from '../startup/claude-structured-init-proof'
 import { withClaudeConfigDirEnv } from '../launch/claude-config-dir-pin'
@@ -235,7 +236,7 @@ export async function acquireClaudeSession(
     ).catch((error: unknown) => {
       throw childEnded ?? error
     })
-    if (input.targetAccount) {
+    if (input.targetAccount && !launch.presetProvider) {
       await verifyClaudeTargetAuth(connection, initProof, deps.requestTimeoutMs)
     }
     acquisitions.assertCurrent(sessionId, attempt)
@@ -267,12 +268,14 @@ export async function acquireClaudeSession(
     })
     session.reportedOptions = observedOptions
     liveSession = session
+    reportClaudeHeldSends(session, () => deps.onHeldSendsChanged?.({ sessionId }))
     session.firstRootInit = firstRootInit
     session.orderedPermissionMode = permissions.orderedMode
     session.liveFullAccess = permissions.liveFullAccess
     adoptClaudeStructuredSpawnOptions(session, {
       ...launch.savedOptions,
-      sdkOptions: launch.options
+      sdkOptions: launch.options,
+      preset: launch
     })
     acquisitions.deleteIfCurrent(sessionId, attempt)
     await publication.publishClaudeSessionAttempt({

@@ -12,6 +12,8 @@ import {
   type StructuredAgentSessionLiveOptions
 } from '../../../native-chat/agent-session-wire/options/structured-agent-session-option-models'
 import { wireClaudeModels } from './claude-structured-catalog-listing'
+import { claudePickerModel, readClaudePresetModelState } from './claude-preset-models'
+import type { ListedModel } from './claude-structured-model-catalog'
 import { decodeStructuredAgentSessionOptionValue } from '../../../../shared/agent-session/options/selection/structured-agent-session-option-codec'
 
 export function claudeObservedEffort(
@@ -124,12 +126,13 @@ export function readClaudeCurrentModel(session: ClaudeSession): {
   const confirmed =
     session.reportedModelMutation === session.optionMutationSequence &&
     session.reportedOptions.model !== undefined
+  const reported = claudePickerModel(session, session.reportedOptions.model)
   return {
     id: confirmed
-      ? session.reportedOptions.model
+      ? reported
       : (session.options.get('model') ??
-        session.reportedOptions.model ??
-        session.appliedOptions?.model),
+        reported ??
+        claudePickerModel(session, session.appliedOptions?.model)),
     confirmed
   }
 }
@@ -147,7 +150,8 @@ export async function readClaudeStructuredSessionOptions(
   session: ClaudeSession,
   _timeoutMs?: number
 ): Promise<StructuredAgentSessionLiveOptions> {
-  return claudeStructuredSessionOptionsFrom(session, null)
+  const preset = await readClaudePresetModelState().catch(() => undefined)
+  return claudeStructuredSessionOptionsFrom(session, null, preset?.rows)
 }
 
 /** Native turn completion owns optional settings observations, independently of user actions. */
@@ -172,7 +176,11 @@ export async function refreshClaudeStructuredSessionOptions(
     return
   }
   observeClaudeSettingsReadback(session, settings, sequence)
-  report(claudeStructuredSessionOptionsFrom(session, null))
+  const preset = await readClaudePresetModelState().catch(() => undefined)
+  if (!current()) {
+    return
+  }
+  report(claudeStructuredSessionOptionsFrom(session, null, preset?.rows))
 }
 
 function observeClaudeSettingsReadback(
@@ -209,10 +217,12 @@ export function claudeShownFallbackModel(session: ClaudeSession): string | undef
 /** Reuse the initialize catalog and held options without another CLI request. */
 export function claudeStructuredSessionOptionsFrom(
   session: ClaudeSession,
-  catalog: unknown[] | null
+  catalog: unknown[] | null,
+  presetModels?: readonly ListedModel[]
 ): StructuredAgentSessionLiveOptions {
   const discovered = listedModels(catalog ? { models: catalog } : null)
-  const listed = discovered.length > 0 ? discovered : seedModels()
+  const builtIn = discovered.length > 0 ? discovered : seedModels()
+  const listed = [...builtIn, ...(presetModels ?? [])]
   const current = readClaudeCurrentModel(session)
   const model = current.id === 'default' ? undefined : current.id
   const models = structuredAgentSessionOptionModels('claude', listed, model, (row) => ({

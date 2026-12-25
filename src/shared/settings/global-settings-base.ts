@@ -7,6 +7,7 @@ import type { WorkspaceChatHistorySettings } from './workspace-chat-history-sett
 import type { ProjectGroupingClientSettings } from '../project/grouping/project-grouping-settings'
 import type { AntigravityChatAuthSettings } from '../agent-accounts/antigravity/antigravity-chat-auth-config'
 import type { EmulatorOpeningSettings } from '../emulator/emulator-opening-preferences'
+import type { EmulatorBootSettings } from '../emulator/emulator-boot-settings'
 import type { EmulatorClipboardSettings } from '../emulator/emulator-clipboard-settings'
 import type { BrowserExtensionGlobalSettings } from '../browser/extensions/browser-extension-settings'
 import type { ClaudeAgentViewSettings } from '../agent-hook-listener/providers/claude/view/claude-agent-view'
@@ -23,6 +24,7 @@ import type { NativeChatGlobalSettings } from '../native-chat/settings/native-ch
 import type { NativeChatIdleStopSettings } from '../native-chat/settings/native-chat-idle-stop'
 import type { SharedCodexServersSettings } from '../native-chat/settings/native-chat-shared-codex-servers'
 import type { NativeChatUsageLimitAutoContinueSettings } from '../native-chat/settings/native-chat-usage-limit-auto-continue'
+import type { ReasoningTranslationSettings } from '../reasoning-translation/types'
 import type { EditorTypographySettings } from '../editor/appearance/editor-typography-settings-types'
 import type { PluginAppearanceSettings } from '../plugins/appearance/plugin-appearance-settings-types'
 import type { PluginFileTypeSuggestionSettings } from '../plugins/contributions/plugin-file-type'
@@ -88,12 +90,14 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   ProjectGroupingClientSettings &
   EmulatorOpeningSettings &
   EmulatorClipboardSettings &
+  EmulatorBootSettings &
   SshRemoteControlSettings &
   ClaudeAgentViewSettings &
   NativeChatGlobalSettings &
   NativeChatIdleStopSettings &
   SharedCodexServersSettings &
   NativeChatUsageLimitAutoContinueSettings &
+  ReasoningTranslationSettings &
   WorktreeDeletionPreferences &
   WorktreeCardDisplaySettings &
   ClaudeAccountSwitchSettings &

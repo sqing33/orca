@@ -24,7 +24,7 @@ import {
 import { discoverOrcaJournalRowsViaWorker } from './session-scanner-orca-journal-worker'
 
 // Embedded ACP sessions for these providers do not write searchable external transcript files.
-const JOURNAL_PRIMARY_AGENTS = new Set<AiVaultAgent>(['devin', 'cursor'])
+const JOURNAL_PRIMARY_AGENTS = new Set<AiVaultAgent>(['devin', 'cursor', 'minimax-code'])
 
 export type PreparedOrcaJournalDiscovery =
   | {

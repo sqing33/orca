@@ -1,4 +1,5 @@
 import type { AgentChoiceCliForm } from '../../../agent-launch/choices/agent-launch-choices'
+import type { AgentSessionModelChannel } from '../model-catalog/agent-session-model-option'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import type {
   SessionOptionDescriptor,
@@ -47,11 +48,16 @@ export type CatalogOption = {
 }
 
 export type CatalogModel = {
+  /** Provider channel this row belongs to; model pickers split channels into tabs. */
+  channel?: AgentSessionModelChannel
   effortsKnown?: false
   declaredDefaultEffort?: string | null
   id: string
   label: string
   description?: string
+  /** Provider/channel grouping shown as tabs when a catalog spans several channels. */
+  channelId?: string
+  channelLabel?: string
   isDefault?: boolean
   /** The model this listed row runs (Claude's alias `opus` → `claude-opus-5-5`), where the host's listing states it. */
   resolvedModel?: string
@@ -67,6 +73,8 @@ export type CatalogModel = {
 export type AgentSessionOptionCatalog = {
   models: CatalogModel[]
   modelApply: CatalogOptionApply
+  /** The model choice reaches the structured chat only; no CLI launch flag carries it. */
+  structuredModelChoice?: true
   /** Opts this agent into structured per-worker launch overrides. */
   supportsWorkerLaunchPreferences?: true
   /** Launch-safe options for opaque model ids that are absent from the static catalog. */

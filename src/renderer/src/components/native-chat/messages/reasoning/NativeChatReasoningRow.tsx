@@ -7,7 +7,7 @@ import {
   nativeChatReasoningHeadline,
   type NativeChatReasoningHeadline
 } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-reasoning-row'
-import { NativeChatReasoningBody } from './NativeChatReasoningDisclosure'
+import { NativeChatReasoningTranslatedBody } from './translation/NativeChatReasoningTranslatedBody'
 import { NativeChatTimelineRightSlot } from '../events/native-chat-timeline-row'
 import { NativeChatToolRunIcon } from '../../tools/lines/NativeChatToolIcon'
 import { useNativeChatDisclosure } from '../disclosure/native-chat-disclosure-store'
@@ -80,10 +80,12 @@ export function NativeChatReasoningRow({
         </CollapsibleTrigger>
         <CollapsibleContent animation="height">
           <NativeChatReplyRevealsContext.Provider value={heldReveals}>
-            <NativeChatReasoningBody
+            <NativeChatReasoningTranslatedBody
+              messageId={message.id}
               rowKey={disclosureKey}
               markdown={markdown}
               streaming={turnIsWorking && message.state !== 'completed'}
+              open={disclosure.open}
               savedRevision={message.journalRevision}
             />
           </NativeChatReplyRevealsContext.Provider>

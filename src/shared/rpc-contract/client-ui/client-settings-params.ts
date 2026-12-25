@@ -17,6 +17,7 @@ import { WorkspaceCleanupRulesParam } from '../workspace-cleanup/workspace-clean
 import { AGENT_CHAT_PERMISSION_MODES } from '../../agent-launch/permissions/agent-chat-permission-mode'
 import { PR_AUTO_REFRESH_CADENCES } from '../../source-control/hosted-review/review-refresh-policy'
 import { HOST_OWNED_SETTING_UPDATE_SHAPE } from '../../settings/host-owned-settings'
+import { normalizeAgentGlobalInstructions } from '../../agent-instructions/agent-global-instructions'
 import { HostChatNamingUpdateSchema } from '../../settings/host-chat-naming-settings'
 
 export const TaskProviderParam = lazyZodSchema(() =>
@@ -140,6 +141,10 @@ export const SettingsUpdate = lazyZodSchema(() =>
         .unknown()
         .transform((value) => normalizeTuiAgentEnvRecord(value))
         .optional(),
+      agentGlobalInstructions: z
+        .unknown()
+        .transform((value) => normalizeAgentGlobalInstructions(value))
+        .optional(),
       defaultTaskSource: TaskProviderParam.optional(),
       visibleTaskProviders: z.array(TaskProviderParam).optional(),
       defaultTaskViewPreset: z.enum(TASK_VIEW_PRESET_IDS).optional(),
@@ -162,7 +167,6 @@ export const SettingsUpdate = lazyZodSchema(() =>
         .unknown()
         .transform((value) => normalizePRBotAuthorOverrides(value))
         .optional(),
-      nativeChatResumeWorkOnRestart: z.boolean().optional(),
       nativeChatPermissionMode: z.enum(AGENT_CHAT_PERMISSION_MODES).optional(),
       botFollowUps: z.enum(['queue', 'steer']).optional(),
       nativeChatQueueFollowUps: z.boolean().optional(),

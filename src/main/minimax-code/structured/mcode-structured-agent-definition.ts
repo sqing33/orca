@@ -6,7 +6,7 @@ export const MINIMAX_CODE_STRUCTURED_AGENT: DirectoryAccountAgentDefinition = {
   agent: 'minimax-code',
   handleTransport: MCODE_HANDLE_TRANSPORT,
   accountHomeVariable: 'MINIMAX_DATA_DIR',
-  instructionsEachStart: false,
+  instructionsEachStart: true,
   capabilities: {
     // Native rewind is not wired; portable rewind starts a fresh app-server session.
     rewind: true,

@@ -92,9 +92,12 @@ export function discoveredModel(
       ? { declaredDefaultEffort: model.declaredDefaultEffort }
       : {}),
     id: model.id,
+    ...(model.channel ? { channel: model.channel } : {}),
     ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
     label: model.label,
     ...(model.description ? { description: model.description } : {}),
+    ...(model.channelId ? { channelId: model.channelId } : {}),
+    ...(model.channelLabel ? { channelLabel: model.channelLabel } : {}),
     ...(model.isDefault ? { isDefault: true } : {}),
     ...(model.supportsAutoMode !== undefined ? { supportsAutoMode: model.supportsAutoMode } : {}),
     options: [

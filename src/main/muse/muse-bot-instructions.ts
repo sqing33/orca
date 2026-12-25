@@ -1,5 +1,5 @@
 import { lstat, realpath } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import {
   removeFolderContextFile,
@@ -8,6 +8,12 @@ import {
 import type { AcpInstructionsLaunch } from '../acp/launch/acp-instructions'
 import { botsRootFolder } from '../bots/bot-home'
 import { realFolderUnderRoot } from '../filesystem/real-folder-under-root'
+
+/** Whether `folder` sits inside `root` (and is not `root` itself), lexically. */
+function isInsideFolder(root: string, folder: string): boolean {
+  const rel = relative(root, folder)
+  return rel.length > 0 && !rel.startsWith('..') && !isAbsolute(rel)
+}
 
 async function isOutsideGit(cwd: string): Promise<boolean> {
   for (let dir = cwd; ; dir = dirname(dir)) {
@@ -37,9 +43,10 @@ async function placeRules(home: string, text: string): Promise<() => Promise<voi
   const held = previous.then(() => new Promise<void>((resolve) => (release = resolve)))
   opening.set(home, held)
   await previous
+  const before = await lstat(join(home, 'AGENTS.md')).catch(() => null)
   const undo = async (): Promise<void> => {
     try {
-      await removeFolderContextFile(home, 'AGENTS.md', 'Muse')
+      await removeFolderContextFile(home, 'AGENTS.md', 'Muse', before?.mode)
     } finally {
       release()
       if (opening.get(home) === held) {
@@ -64,6 +71,11 @@ export async function deliverMuseBotInstructions(
 ): Promise<AcpInstructionsLaunch> {
   const root = resolve(botsRoot)
   const folder = resolve(cwd)
+  // Regular Muse chats run in their own workspace; only folders inside the managed bots root
+  // receive Orca's standing rules there, so global instructions never fail a regular chat.
+  if (!isInsideFolder(root, folder)) {
+    return { skip: true }
+  }
   const realRoot = await realpath(root).catch(() => null)
   const home = realRoot ? join(realRoot, basename(folder)) : null
   if (

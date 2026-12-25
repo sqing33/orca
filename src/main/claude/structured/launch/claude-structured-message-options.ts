@@ -1,3 +1,4 @@
+import { claudeLeadForegroundCalls } from '../../child-work/claude-child-work-roster'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { PermissionMode } from '@anthropic-ai/claude-agent-sdk'
 import { claudeBuildPermissionMode } from '../permissions/claude-plan-approval-mode'
@@ -33,6 +34,7 @@ import {
   type StructuredAgentSessionLogger
 } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { claudeTakesFlagSettings, setClaudeStructuredOption } from './claude-structured-options'
+import { claudeModelOptionNeedsWrite } from './claude-preset-models'
 import type { ClaudeSession } from '../claude-structured-session-state'
 import {
   applyKeptClaudeModeOwed,
@@ -57,12 +59,7 @@ export async function applyClaudeMessageOptions(
   throwIfSignalAborted(signal)
   const model = options.model
   // Claude owns the model after a refusal fallback until a pick, which is sent even if unchanged.
-  const fallback = session.modelFallback
-  if (
-    model &&
-    (fallback?.picked ||
-      (session.appliedInputOptions.get('model') !== model && model !== fallback?.replaced))
-  ) {
+  if (model && claudeModelOptionNeedsWrite(session, model)) {
     await waitForPromiseWithSignal(
       setClaudeStructuredOption(session, { key: 'model', value: model }, timeoutMs),
       signal
@@ -225,15 +222,8 @@ async function backgroundClaudeWorkForSteer(
   input: Parameters<StructuredAgentSessionAdapter['dispatch']>[0],
   logger: StructuredAgentSessionLogger
 ): Promise<void> {
-  const moves = [...session.childWork.live.values()].flatMap((task) =>
-    // A subagent's own tasks (parentTaskId) stay with it.
-    !task.backgrounded && task.parentTaskId === undefined && task.toolUseId
-      ? [
-          session.connection.backgroundTask(task.toolUseId, {
-            timeoutMs: CLAUDE_STEER_BACKGROUND_TIMEOUT_MS
-          })
-        ]
-      : []
+  const moves = claudeLeadForegroundCalls(session.childWork).map((toolUseId) =>
+    session.connection.backgroundTask(toolUseId, { timeoutMs: CLAUDE_STEER_BACKGROUND_TIMEOUT_MS })
   )
   for (const move of await Promise.allSettled(moves)) {
     if (move.status === 'rejected') {

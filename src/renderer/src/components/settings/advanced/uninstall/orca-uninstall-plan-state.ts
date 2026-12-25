@@ -83,6 +83,11 @@ export function mergeOrcaUninstallStepResult(
       }
     case 'hook-scripts':
       return { ...previous, hookScripts: mergeSimple(previous.hookScripts, next.hookScripts) }
+    case 'instruction-files':
+      return {
+        ...previous,
+        instructionFiles: mergeSimple(previous.instructionFiles, next.instructionFiles)
+      }
     case 'ssh-hosts':
       return { ...previous, hosts: mergeById(previous.hosts, next.hosts, hostId, only) }
     case 'terminal-daemon':

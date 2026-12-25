@@ -4,15 +4,17 @@ import {
   observeClaudeFastModeFacts
 } from '../launch/claude-structured-session-options'
 import type { ClaudeSession } from '../claude-structured-session-state'
+import { claudePickerModel } from '../launch/claude-preset-models'
 import { claudeSessionStateEndsTurn } from './claude-session-state-turn-over'
 import { isRootClaudeFrame } from './claude-turn-opening'
 
 /** Fast routing reports precede this input and cannot vouch for its execution. */
 export function claudeExecutionObservations(session: ClaudeSession): Record<string, string> {
-  const model =
+  const rawModel =
     session.reportedModelMutation === session.optionMutationSequence
       ? (session.reportedOptions.model ?? session.appliedOptions?.model)
       : session.appliedOptions?.model
+  const model = claudePickerModel(session, rawModel)
   const effort = claudeObservedEffort(
     session.appliedOptions?.effort,
     session.appliedOptions?.ultracode
@@ -49,13 +51,14 @@ function observeClaudeExecutionModel(
   if (!session || !model) {
     return null
   }
+  const reported = claudePickerModel(session, model) ?? model
   const previous = claudeExecutionObservations(session).model
-  if (previous !== model) {
+  if (previous !== reported) {
     delete session.appliedOptions
   }
-  session.reportedOptions.model = model
+  session.reportedOptions.model = reported
   session.reportedModelMutation = session.optionMutationSequence
-  return previous !== model ? { model } : null
+  return previous !== reported ? { model: reported } : null
 }
 
 /** A session-scope refusal fallback swaps Claude's session model; a local one (subagent, /btw) does not. */

@@ -1,7 +1,9 @@
 // Drives `mcode app-server --stdio`: process lifetime, JSON-RPC channel and tunneled HTTP frames.
 
 import { randomBytes } from 'node:crypto'
+import type { ProviderProcessTree } from '../../provider-process/provider-process-close'
 import { ProviderStdioWriteQueue } from '../../provider-process/provider-stdio-write-queue'
+import { countedRelayRecords } from '../../provider-relay/relayed-provider-consumption'
 import {
   spawnManagedProviderProcess,
   type ManagedProviderProcess
@@ -50,7 +52,7 @@ export {
 
 export class McodeConnection {
   private readonly managed: ManagedProviderProcess
-  private readonly tree: ReturnType<typeof createClaudeChildTreeReaper>
+  private readonly tree: ProviderProcessTree | undefined
   private readonly writer: ProviderStdioWriteQueue
   private readonly framer: ReturnType<typeof createIncrementalNdjsonFramer>
   private readonly exchange: McodeFrameExchange
@@ -63,12 +65,15 @@ export class McodeConnection {
     launch: ProviderProcessLaunch,
     private readonly options: McodeConnectionOptions = {}
   ) {
-    this.managed = spawnManagedProviderProcess(launch, { site: 'minimax-code-app-server' })
-    this.tree = createClaudeChildTreeReaper(this.managed.child, {
-      site: 'minimax-code-app-server-child-close',
-      exited: () => this.managed.rootVerdict === 'exited',
-      supervised: this.managed.supervised
-    })
+    this.managed =
+      options.managed ?? spawnManagedProviderProcess(launch, { site: 'minimax-code-app-server' })
+    this.tree = options.managed
+      ? undefined
+      : createClaudeChildTreeReaper(this.managed.child, {
+          site: 'minimax-code-app-server-child-close',
+          exited: () => this.managed.rootVerdict === 'exited',
+          supervised: this.managed.supervised
+        })
     this.writer = new ProviderStdioWriteQueue(
       this.managed.child.stdin,
       MCODE_MAX_QUEUED_WRITE_BYTES,
@@ -79,7 +84,7 @@ export class McodeConnection {
       }
     )
     this.exchange = new McodeFrameExchange({
-      idPrefix: randomBytes(6).toString('hex'),
+      idPrefix: options.idPrefix ?? randomBytes(6).toString('hex'),
       sendTransport: (frame) => this.rpc.notify(MCODE_TRANSPORT_METHOD, { frame }),
       closedError: () => this.terminalError
     })
@@ -87,9 +92,12 @@ export class McodeConnection {
       writeLine: (message) => this.writeLine(message),
       handleTransportFrame: (frame) => this.exchange.handleFrame(frame),
       closedError: () => this.terminalError,
-      diagnose: (message) => this.diagnose(message)
+      diagnose: (message) => this.diagnose(message),
+      ...(options.initialRpcId !== undefined ? { initialRpcId: options.initialRpcId } : {})
     })
-    this.framer = createIncrementalNdjsonFramer(
+    const stdout = this.managed.child.stdout
+    const counted = countedRelayRecords(
+      stdout,
       (record) => this.rpc.dispatch(record),
       (rejected) => {
         if (rejected.kind === 'line-too-long') {
@@ -100,10 +108,11 @@ export class McodeConnection {
         } else {
           this.diagnose('Ignored non-JSON MiniMax Code output')
         }
-      },
-      { maxLineBytes: MCODE_MAX_LINE_BYTES }
+      }
     )
-    const stdout = this.managed.child.stdout
+    this.framer = createIncrementalNdjsonFramer(counted.onRecord, counted.onRejected, {
+      maxLineBytes: MCODE_MAX_LINE_BYTES
+    })
     stdout.setEncoding('utf8')
     stdout.on('data', this.onStdoutData)
     stdout.on('error', this.onStdoutError)
@@ -168,8 +177,12 @@ export class McodeConnection {
     this.managed.onExit(() => listener(this.closing))
   }
 
-  initialize(): Promise<McodeInitializeResult> {
-    return this.rpc.initialize()
+  async initialize(): Promise<McodeInitializeResult> {
+    const result = await this.rpc.initialize()
+    if (this.options.authContext) {
+      await this.notify('runtime/authContext', { context: this.options.authContext })
+    }
+    return result
   }
 
   get initializeResult(): McodeInitializeResult | undefined {
@@ -205,6 +218,21 @@ export class McodeConnection {
     this.rpc.abort(error)
     this.exchange.abortAll(error)
     return this.managed.close(this.tree)
+  }
+
+  /** Stops this client's local reading and pending calls without touching a kept managed process. */
+  detachLocal(error: Error = new McodeExitError('MiniMax Code connection handed off')): void {
+    this.closing = true
+    this.terminalError ??= error
+    this.detachOutputDrain?.()
+    this.detachOutputDrain = undefined
+    const stdout = this.managed.child.stdout
+    stdout.removeListener('data', this.onStdoutData)
+    stdout.removeListener('error', this.onStdoutError)
+    this.framer.reset()
+    this.writer.close(error)
+    this.rpc.abort(error)
+    this.exchange.abortAll(error)
   }
 
   pauseReading(): void {

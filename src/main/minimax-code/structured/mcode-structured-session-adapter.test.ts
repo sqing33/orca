@@ -329,4 +329,33 @@ describe('McodeStructuredSessionAdapter', () => {
     expect(await adapter.closeSession('session-2')).toBe(true)
     expect(await adapter.closeSession('session-1')).toBe(true)
   })
+
+  it('follows a background task wake-up turn the provider starts after the dispatched turn ends', async () => {
+    const { adapter, log, sink } = await setup('background')
+    const outcome = await adapter.dispatch({
+      sessionId: 'session-1',
+      clientMessageId: 'client-bg',
+      fence: 7,
+      body: userMessage('start a background task')
+    })
+    expect(outcome.state).toBe('accepted')
+    await sink.waitFor(() => !adapter.holdsDispatch('session-1'))
+
+    let sawProviderTurn = false
+    await sink.waitFor(() => {
+      sawProviderTurn ||= adapter.liveTurnId('session-1') === 'mcode:turn_task_delivery_1'
+      return sawProviderTurn
+    })
+    expect(sawProviderTurn).toBe(true)
+    await sink.waitFor(() => !adapter.holdsDispatch('session-1'))
+    expect(adapter.liveTurnId('session-1')).toBeNull()
+    expect(JSON.stringify(sink.transitions)).toContain('turn_task_delivery_1')
+
+    const requests = requestFrames(await readFrames(log))
+    expect(requests.some((frame) => String(frame.url).endsWith('/events'))).toBe(true)
+    expect(requests.some((frame) => String(frame.url).endsWith('/session/mvs_fake_1/resume'))).toBe(
+      true
+    )
+    expect(await adapter.closeSession('session-1')).toBe(true)
+  })
 })

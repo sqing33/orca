@@ -230,6 +230,7 @@ function buildAgentResumeInvocation(
     // Kimi --session/-S is workspace-scoped; retain the cwd prefix or resume fails.
     // falls through
     case 'kimi':
+    case 'minimax-code':
       return `${baseCommand} --session ${sessionArg}`
     case 'copilot':
       return `${baseCommand} --resume=${sessionArg}`

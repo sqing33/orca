@@ -9,7 +9,7 @@ import {
 } from '@/runtime/native-chat/host-capabilities/structured-agent-session-host-capability'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { ChatPermissionSetting } from './ChatPermissionSetting'
-import { NativeChatShellEnvironmentSetting } from './NativeChatShellEnvironmentSetting'
+import { ChatBehaviorHostSettings } from './ChatBehaviorHostSettings'
 import { NativeChatIdleStopSetting } from './NativeChatIdleStopSetting'
 import { NativeChatSendShortcutSetting } from './NativeChatSendShortcutSetting'
 import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
@@ -75,22 +75,24 @@ export function ChatBehaviorSetting({
     entries.scrollToLatestOnSend,
     entries.markNewMessages,
     entries.linkPreviews,
+    entries.bareGitHubReferences,
     entries.composerSpellcheck,
     entries.composerMarkdown,
     entries.composerDetails,
     entries.continueInTerminalButton,
     entries.promptSuggestions,
-    entries.shellEnvironment
+    entries.shellEnvironment,
+    entries.globalInstructions
   ]
   if (!forceVisible && !matchesSettingsSearch(query, rows)) {
     return null
   }
-  const resumeOnRestartEnabled = settings.nativeChatResumeWorkOnRestart === true
   const sendShortcut = nativeChatSendShortcut(settings)
   const queueFollowUps = nativeChatQueueFollowUps(settings)
   const scrollToLatestOnSend = nativeChatScrollsToLatestOnSend(settings)
   const markNewMessages = nativeChatMarksNewMessages(settings)
   const linkPreviewsEnabled = settings.nativeChatLinkPreviews !== false
+  const linksBareGitHubReferences = settings.nativeChatLinkBareGitHubReferences !== false
   const composerSpellcheckEnabled = settings.nativeChatComposerSpellcheck !== false
   const composerMarkdownEnabled = settings.nativeChatComposerMarkdown !== false
   const composerDetailsShown = settings.nativeChatComposerDetails === true
@@ -108,17 +110,16 @@ export function ChatBehaviorSetting({
         forceVisible={forceVisible}
         className="max-w-none"
       >
-        <SettingsSwitchRow
+        <NativeChatHostSwitchSetting
+          settings={settings}
+          hostScope={hostScope}
+          settingKey="nativeChatResumeWorkOnRestart"
           label={entries.resumeOnRestart.title}
           description={entries.resumeOnRestart.description}
-          checked={resumeOnRestartEnabled}
           ariaLabel={t(
             'auto.components.settings.ExperimentalPane.nativeChat.resumeToggleLabel',
             'Toggle automatic resume after a restart'
           )}
-          onChange={() =>
-            updateSettings({ nativeChatResumeWorkOnRestart: !resumeOnRestartEnabled })
-          }
         />
       </SearchableSetting>
       <SearchableSetting
@@ -303,6 +304,22 @@ export function ChatBehaviorSetting({
         />
       </SearchableSetting>
       <SearchableSetting
+        {...entries.bareGitHubReferences}
+        id={entries.bareGitHubReferences.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <SettingsSwitchRow
+          label={entries.bareGitHubReferences.title}
+          description={entries.bareGitHubReferences.description}
+          checked={linksBareGitHubReferences}
+          ariaLabel={entries.bareGitHubReferences.title}
+          onChange={() =>
+            updateSettings({ nativeChatLinkBareGitHubReferences: !linksBareGitHubReferences })
+          }
+        />
+      </SearchableSetting>
+      <SearchableSetting
         {...entries.composerSpellcheck}
         id={entries.composerSpellcheck.targetSectionId}
         forceVisible={forceVisible}
@@ -372,18 +389,13 @@ export function ChatBehaviorSetting({
           description={entries.promptSuggestions.description}
         />
       </SearchableSetting>
-      <SearchableSetting
-        {...entries.shellEnvironment}
-        id={entries.shellEnvironment.targetSectionId}
+      <ChatBehaviorHostSettings
+        entries={entries}
+        settings={settings}
+        updateSettings={updateSettings}
+        hostScope={hostScope}
         forceVisible={forceVisible}
-        className="max-w-none"
-      >
-        <NativeChatShellEnvironmentSetting
-          settings={settings}
-          updateSettings={updateSettings}
-          hostScope={hostScope}
-        />
-      </SearchableSetting>
+      />
     </SettingsGroup>
   )
 }

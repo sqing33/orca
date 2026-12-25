@@ -48,14 +48,40 @@ export function minimaxModelSlug(
     : `${base}@${model.provider_id}`
 }
 
+/** `thinking` is the default variant for most MiniMax Code rows, so it adds nothing but noise. */
+function minimaxShowsVariant(model: McodeModel): boolean {
+  const variant = model.variant
+  if (variant === undefined || variant.length === 0) {
+    return false
+  }
+  if (variant.toLowerCase() === 'thinking') {
+    return false
+  }
+  return !/-thinking$/i.test(model.model_id)
+}
+
 export function minimaxModelName(model: McodeModel): string {
   const variant = model.variant
-  const displayName = model.display_name ?? model.model_id
+  const rawName = model.display_name ?? model.model_id
+  const displayName = minimaxShowsVariant(model) ? rawName : rawName.replace(/-thinking$/i, '')
   const withVariant =
-    variant === undefined || variant.length === 0 ? displayName : `${displayName} (${variant})`
-  return model.provider_name === undefined || model.provider_name.length === 0
-    ? withVariant
-    : `${withVariant} · ${model.provider_name}`
+    variant === undefined || variant.length === 0 || !minimaxShowsVariant(model)
+      ? displayName
+      : `${displayName} (${variant})`
+  const provider = model.provider_name?.trim()
+  return provider ? `${withVariant} · ${provider}` : withVariant
+}
+
+function minimaxModelChannel(model: McodeModel): AgentSessionModelOption['channel'] {
+  const id = model.provider_id?.trim() || model.provider_name?.trim()
+  if (id === undefined || id.length === 0) {
+    return undefined
+  }
+  const label = model.provider_name?.trim() || model.provider_id?.trim()
+  return {
+    id,
+    ...(label ? { label } : {})
+  }
 }
 
 /** Splits a picker slug back into the fields `POST /session/:id/message` expects. */
@@ -89,10 +115,26 @@ export function minimaxModelRoute(
 }
 
 function effortChoices(model: McodeModel): AgentSessionOptionChoice[] {
-  return (model.effort_options ?? []).map((effort) => ({
-    value: effort,
-    label: minimaxEffortLabel(effort)
-  }))
+  if (model.effort_options) {
+    return model.effort_options.map((effort) => ({
+      value: effort,
+      label: minimaxEffortLabel(effort)
+    }))
+  }
+  if (model.thinking_config?.mode === 'switchable') {
+    return ['off', 'on'].map((effort) => ({ value: effort, label: minimaxEffortLabel(effort) }))
+  }
+  return []
+}
+
+function modelDefaultEffort(model: McodeModel): string | undefined {
+  if (model.default_effort) {
+    return model.default_effort
+  }
+  if (model.thinking_config?.mode === 'switchable') {
+    return model.thinking_config.default_value === 'false' ? 'off' : 'on'
+  }
+  return undefined
 }
 
 export function minimaxModelOptions(models: readonly McodeModel[]): AgentSessionModelOption[] {
@@ -100,17 +142,24 @@ export function minimaxModelOptions(models: readonly McodeModel[]): AgentSession
     .filter((model) => model.enabled !== false)
     .map((model) => {
       const id = minimaxModelSlug(model)
-      const defaultEffort = model.default_effort ?? undefined
+      const defaultEffort = modelDefaultEffort(model)
+      const channel = minimaxModelChannel(model)
+      const channelId = channel?.id
+      const channelLabel = channel?.label ?? channel?.id
+      const effortsKnown =
+        model.effort_options !== undefined || model.thinking_config?.mode === 'switchable'
       return {
         id,
+        ...(channel ? { channel } : {}),
         label: minimaxModelName(model),
         ...(model.context_limit !== undefined
           ? { description: `Context window: ${formatContextWindow(model.context_limit)}` }
           : {}),
+        ...(channelId ? { channelId, channelLabel: channelLabel ?? channelId } : {}),
         isDefault: model.selected === true,
         ...(defaultEffort ? { defaultEffort } : {}),
         efforts: effortChoices(model),
-        ...(model.effort_options === undefined ? { effortsKnown: false as const } : {})
+        ...(!effortsKnown ? { effortsKnown: false as const } : {})
       }
     })
 }

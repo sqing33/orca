@@ -12,6 +12,7 @@ import { answerBrowserClientHostRequest } from '../../browser/client-hosting/bro
 import { readHostPRAutoRefreshCadence } from '@/store/github/refresh/remote-host-pr-auto-refresh-cadence-sync'
 import { emitMcpServersChangedWindowEvent } from '@/lib/mcp-servers-changed-window-event'
 import { emitProviderAccountOrderChanged } from '@/lib/provider-account-order-window-event'
+import { notifyReasoningTranslationConfigChanged } from '@/components/native-chat/messages/reasoning/translation/reasoning-translation-config-events'
 import { hostWindowEvent } from '@/lib/host-window-event'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import {
@@ -146,6 +147,12 @@ function handleRuntimeClientEventResponse(
     ) {
       automaticAccountSwitchChanged.emit(toRuntimeExecutionHostId(environmentId))
     }
+    if (
+      Array.isArray(message.keys) &&
+      message.keys.some((key) => key.startsWith('reasoningTranslation'))
+    ) {
+      notifyReasoningTranslationConfigChanged()
+    }
     return
   }
   if (message.type === 'sshStateChanged') {
@@ -186,6 +193,7 @@ function isRuntimeClientEvent(
     message.type === 'activityMarksChanged' ||
     message.type === 'peerMailReturned' ||
     message.type === 'mcpServersChanged' ||
+    message.type === 'codexHistorySizeChanged' ||
     message.type === 'workspaceCleanupRunFinished' ||
     // A host's agent finished or needs input: a hidden window resumes that host's parked mirror.
     (message.type === 'terminalAgentAttention' && typeof message.worktreeId === 'string') ||

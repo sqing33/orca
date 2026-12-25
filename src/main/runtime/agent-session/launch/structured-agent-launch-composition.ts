@@ -20,7 +20,9 @@ import {
   STRUCTURED_CHILD_ENV_TO_DELETE
 } from '../environment/structured-session-child-env'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
+import type { SessionEnvResolver } from './structured-session-env-resolver'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
+import { launchInstructionsResolver } from './structured-agent-launch-instructions'
 
 /** Where a launch's shared inputs come from. */
 export type StructuredAgentLaunchSources = {
@@ -33,7 +35,7 @@ export type StructuredAgentLaunchSources = {
   /** The base environment with the user's overlay for `agent` laid over it. */
   resolveAgentEnvironment: (agent: string) => Promise<Record<string, string>>
   resolveAgentLaunchEnv?: (agent: string) => Record<string, string>
-  resolveSessionEnv?: (record: AgentSessionRecord) => Promise<Record<string, string>>
+  resolveSessionEnv?: SessionEnvResolver
   /** Selected managed Codex account home for non-Codex chat spawns; null leaves CODEX_HOME untouched. */
   prepareSelectedCodexHomeForChat?: () => Promise<string | null>
   logger?: Pick<StructuredAgentSessionLogger, 'warn'>
@@ -48,6 +50,8 @@ export type StructuredAgentLaunchSources = {
     /** See `StructuredAgentDefinition.instructionsEachStart`. */
     eachStart: boolean
   ) => Promise<string | null>
+  /** Host-wide standing instructions appended after the session's own; absent adds none. */
+  resolveGlobalInstructions?: () => string | null
   /** Rereads the base environment after a lookup that started at `askedAt` found no program in
    *  it; absent never retries. */
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
@@ -119,6 +123,8 @@ export type StructuredAgentLaunchPart<L> = {
   launch: Omit<L, ComposedLaunchFields> & { release?: () => Promise<void> }
   /** The agent's environment, before the seal names the child. */
   env: Record<string, string>
+  /** See `SessionEnvLaunch`. */
+  configDir?: string
   /** Agent-specific inherited keys to strip; composition adds the shared pane-identity keys. */
   inheritedEnvToDelete: readonly string[]
   /** See `sealStructuredSessionChild`. */
@@ -197,19 +203,12 @@ async function composedPart<L>(
       readOnly ? null : ((await sources.prepareVisuals?.(record.sessionId)) ?? null)
     ),
     // A launch asks once; the section is the first call's.
-    instructions: (() => {
-      let read: Promise<string | null> | null = null
-      return (linkedSkills: string | null = null) =>
-        (read ??= (async () =>
-          sources.resolveInstructions
-            ? sources.resolveInstructions(
-                record,
-                await launchDirectory(),
-                linkedSkills,
-                definition.instructionsEachStart
-              )
-            : linkedSkills)())
-    })(),
+    instructions: launchInstructionsResolver({
+      sources,
+      record,
+      launchDirectory,
+      instructionsEachStart: definition.instructionsEachStart
+    }),
     // A read-only session gets none: Look around keeps every tool off.
     toolServers: once(async (relays: boolean = false) => {
       const cwd = await launchDirectory()
@@ -275,7 +274,7 @@ export function composeStructuredLaunch<L>(
     const resolved = await composedPart(definition, sources, part, input)
     try {
       const record = admittedRecord(definition, sources.store, identity.sessionId)
-      const sessionEnv = sources.resolveSessionEnv ? await sources.resolveSessionEnv(record) : null
+      const sessionEnv = (await sources.resolveSessionEnv?.(record, resolved)) ?? null
       const child = await sealStructuredLaunchChildAsync({
         agent: definition.agent,
         sessionId: identity.sessionId,
@@ -338,6 +337,9 @@ export function structuredAgentLaunchSources(
       : {}),
     ...(deps.resolveSessionInstructions
       ? { resolveInstructions: deps.resolveSessionInstructions }
+      : {}),
+    ...(deps.resolveGlobalInstructions
+      ? { resolveGlobalInstructions: deps.resolveGlobalInstructions }
       : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
     ...(deps.resolveSessionToolServers

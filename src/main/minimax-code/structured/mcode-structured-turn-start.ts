@@ -90,7 +90,11 @@ export async function dispatchMcodeMessage(
     }
     input.onInputPreparation?.()
     const { model, effort, ran } = appliedOptions(session, input)
-    const route: McodeModelRoute | undefined = minimaxModelRoute({ model, effort })
+    // An effort alone still names the model whose levels it was chosen for; the listing's model stands in.
+    const route: McodeModelRoute | undefined = minimaxModelRoute({
+      model: model ?? (effort ? session.selectedModel : undefined),
+      effort
+    })
     const requestedAt = input.requestedAt ?? Date.now()
     const turnId = `mcode:${input.clientMessageId}`
     await input.beforeDispatch?.()
@@ -124,10 +128,13 @@ export async function dispatchMcodeMessage(
             session.permissions.startTurn(turnId)
           },
           onEvent: (event) => {
+            session.resumeCursor.note(event)
             if (!session.translator.isActive) {
               return
             }
-            const events = session.translator.projectFrame(event, Date.now())
+            const at = Date.now()
+            session.subagents.observeFrame(event, at)
+            const events = session.translator.projectFrame(event, at)
             if (events.length > 0) {
               session.lane.apply(events)
             }

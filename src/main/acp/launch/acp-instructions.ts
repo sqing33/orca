@@ -41,6 +41,8 @@ export type AcpInstructionsLaunch = {
   reopenNotice?: () => Promise<AgentSessionHostStatusPresentation | null>
   /** Removes what this launch wrote once its child has exited or the launch is abandoned. */
   release?: () => Promise<void>
+  /** The agent cannot receive these instructions in this folder; the session starts without them. */
+  skip?: true
 }
 
 /** Opens a session with what `aroundSessionOpen` places there for the open. A failed undo never
@@ -377,6 +379,9 @@ export async function acpLaunchInstructions(
     emptyFolder: () => makeAcpInstructionsFolder(dataDirectory, input.sessionId),
     version: input.version ?? null
   })
+  if (delivered?.skip) {
+    return null
+  }
   if (!delivered) {
     throw new Error(
       `${acpAgentName(spec.agent)} cannot take this chat's standing instructions, so it did not start`

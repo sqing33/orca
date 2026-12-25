@@ -33,7 +33,9 @@ import {
 } from '../app-server/protocol'
 import type { McodeResolvedLaunch } from './mcode-structured-launch'
 import { mcodeAppServerLaunch } from './mcode-structured-launch'
+import type { McodeSessionAdapterDeps } from './mcode-structured-session-adapter-deps'
 import type { McodePermissionMode, McodeSession } from './mcode-structured-session-state'
+import { reattachMcodeTurn } from '../relay/mcode-relay-reattach'
 import { mcodeStartFailure } from './mcode-structured-session-teardown'
 
 export async function resolveMcodeStartLaunch(
@@ -73,16 +75,24 @@ function waitStart<T>(session: McodeSession, promise: Promise<T>, signal: AbortS
 export async function startMcodeSession(
   session: McodeSession,
   input: StructuredAgentSessionAcquireInput,
-  logger: StructuredAgentSessionLogger
+  logger: StructuredAgentSessionLogger,
+  keptWork?: McodeSessionAdapterDeps['keptWork']
 ): Promise<void> {
   const signal = input.signal ?? new AbortController().signal
   const connection = session.connection
-  await waitStart(session, connection.initialize(), signal)
-  signal.throwIfAborted()
+  const reattached = session.relayed?.reattached === true
+  if (!reattached) {
+    await waitStart(session, connection.initialize(), signal)
+    signal.throwIfAborted()
+  }
   const agentName = await waitStart(session, resolveMcodeAgentName(connection), signal)
   session.agentName = agentName || MCODE_DEFAULT_AGENT
   await waitStart(session, resolveNativeSession(session, input, logger), signal)
   signal.throwIfAborted()
+  const prev = session.launch.previous?.handle
+  if (prev?.resumeCursor && prev.nativeId === session.nativeSessionId) {
+    session.resumeCursor.lastMsgId = prev.resumeCursor
+  }
   const mode = normalizedPermissionMode(input.permissionMode)
   if (mode !== 'own') {
     await waitStart(session, session.applyPermissionMode(mode), signal)
@@ -93,6 +103,21 @@ export async function startMcodeSession(
   const listed = await waitStart(session, readMcodeModelsOptions(connection), signal)
   session.models = listed.models
   session.selectedModel = listed.selected ? minimaxModelSlug(listed.selected) : undefined
+  const savedModel = session.options.get('model')
+  if (
+    savedModel !== undefined &&
+    savedModel !== 'default' &&
+    listed.models.length > 0 &&
+    !listed.models.some((model) => model.id === savedModel)
+  ) {
+    // A removed preset provider leaves a stale saved slug; fall back to the app-server's own model.
+    session.options.delete('model')
+    session.options.delete('effort')
+  }
+  session.providerTurns.start()
+  if (reattached) {
+    await waitStart(session, reattachMcodeTurn(session, keptWork, signal), signal)
+  }
 }
 
 async function resolveNativeSession(

@@ -1,6 +1,6 @@
 import type {
   AccountDeletionPreviewResult,
-  AccountDeletionStartResult
+  DesktopAccountDeletionStartResult
 } from '../../../../../../shared/orca-profiles/account-deletion'
 import type { OrcaProfileAuthStatus } from '../../../../../../shared/orca-profiles/orca-profiles'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
@@ -62,6 +62,7 @@ const UNINSTALL_PREVIEW_MODEL: OrcaUninstallModel = {
     },
     backgroundService: null,
     hookScripts: null,
+    instructionFiles: null,
     hosts: [],
     terminalDaemon: {
       location: '~/Library/Application Support/orca/daemon',
@@ -84,7 +85,7 @@ const UNINSTALL_PREVIEW_MODEL: OrcaUninstallModel = {
 
 function stubAccountDeletionApi(
   preview: () => Promise<AccountDeletionPreviewResult>,
-  start?: () => Promise<AccountDeletionStartResult>
+  start?: () => Promise<DesktopAccountDeletionStartResult>
 ): void {
   window.api.orcaProfiles.accountDeletionPreview = preview
   if (start) {
@@ -224,7 +225,7 @@ export const errorAfterFreeze = defineFixture({
   setup: () => {
     stubAccountDeletionApi(
       async () => READY_PREVIEW,
-      async () => ({ status: 'started_with_problem' })
+      async () => ({ status: 'started_with_problem', userId: 'usr_1' })
     )
   },
   render: () => <DeleteAccountDialog open onOpenChange={noop} />,

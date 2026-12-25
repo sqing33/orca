@@ -16,6 +16,10 @@ import { decodeStructuredAgentSessionOptionValue } from '../../../../shared/agen
 
 import { beginClaudeOptionMutation } from '../turns/claude-structured-execution-observations'
 import {
+  claudePresetTransitionRequiresRestart,
+  claudePresetWireModel
+} from './claude-preset-models'
+import {
   CLAUDE_APPLY_FLAG_SETTINGS_CONTROL,
   CLAUDE_CACHED_FLAG_CHECK_BUDGET_MS
 } from '../../cli-capabilities/claude-cli-flag-support'
@@ -38,11 +42,17 @@ export function claudeModelTransitionRestart(
     const model = input.executionOptions?.model
     const opened = session?.firstRootInit?.permissionMode
     const requested = session?.launchIntent?.permissionMode
+    if (session?.fence !== input.fence || model === undefined) {
+      return false
+    }
     // A kept agent takes a model pick live (set_model); it is never replaced for one.
+    if (keptClaudeAgentRelay(session.connection)) {
+      return false
+    }
+    if (claudePresetTransitionRequiresRestart(session, model)) {
+      return true
+    }
     return Boolean(
-      session?.fence === input.fence &&
-      !keptClaudeAgentRelay(session.connection) &&
-      model !== undefined &&
       model !== session.launchIntent?.model &&
       requested !== undefined &&
       opened !== undefined &&
@@ -154,9 +164,11 @@ export async function setClaudeStructuredOption(
       'this Claude Code version cannot change effort or Fast mode in a running chat; update Claude Code'
     )
   }
+  const wireModel =
+    input.key === 'model' ? claudePresetWireModel(session, input.value) : input.value
   const apply =
     input.key === 'model'
-      ? () => session.connection.setModel(input.value, { timeoutMs })
+      ? () => session.connection.setModel(wireModel, { timeoutMs })
       : input.key === 'effort' && effort !== undefined
         ? () =>
             session.connection.applyFlagSettings(
@@ -171,10 +183,8 @@ export async function setClaudeStructuredOption(
       `claude stream-json has no session option named ${input.key}`
     )
   }
-  if (input.key === 'fastMode') {
-    if (typeof fastMode !== 'boolean') {
-      throw new AgentSessionOptionRejectedError('claude fast mode must be encoded as true or false')
-    }
+  if (input.key === 'fastMode' && typeof fastMode !== 'boolean') {
+    throw new AgentSessionOptionRejectedError('claude fast mode must be encoded as true or false')
   }
   const mutationSequence = beginClaudeInputWrite(session, input.key, input.value)
   // Read with the fence bump, so a write that lands after an earlier one's bookkeeping compares against it.
@@ -193,7 +203,7 @@ export async function setClaudeStructuredOption(
       session.translator?.modelMayHaveChanged()
     }
     if (input.key === 'model') {
-      session.translator?.modelWritten(input.value)
+      session.translator?.modelWritten(wireModel)
       delete session.modelFallback
     }
   } catch (error) {

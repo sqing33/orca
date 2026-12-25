@@ -12,6 +12,7 @@ import {
   wireClaudeModels
 } from '../structured/launch/claude-structured-catalog-listing'
 import { readClaudeSettingsApplied } from '../structured/launch/claude-structured-session-options'
+import { readClaudePresetModelState } from '../structured/launch/claude-preset-models'
 
 export function readClaudeCatalogObservation(
   replies: ReadonlyMap<string, unknown>,
@@ -47,4 +48,13 @@ export function readClaudeCatalogObservation(
       ? { unavailable: { reason: 'notSignedIn', account } }
       : {})
   }
+}
+
+export async function withPresetModels(
+  success: AgentModelCatalogSuccess
+): Promise<AgentModelCatalogSuccess> {
+  const preset = await readClaudePresetModelState().catch(() => undefined)
+  return preset && preset.rows.length > 0
+    ? { ...success, models: [...success.models, ...wireClaudeModels(preset.rows)] }
+    : success
 }

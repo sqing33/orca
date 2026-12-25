@@ -14,6 +14,7 @@ export type OrcaUninstallStep =
   | 'background-service'
   | 'hook-scripts'
   | 'ssh-hosts'
+  | 'instruction-files'
   | 'terminal-daemon'
 
 export const ORCA_UNINSTALL_STEPS: readonly OrcaUninstallStep[] = [
@@ -22,6 +23,8 @@ export const ORCA_UNINSTALL_STEPS: readonly OrcaUninstallStep[] = [
   'background-service',
   'hook-scripts',
   'ssh-hosts',
+  // Takes Orca's own text back out of workspace instruction files it wrote into.
+  'instruction-files',
   // Last, so no other step depends on it; it ends the user's open terminals.
   'terminal-daemon'
 ]
@@ -75,6 +78,8 @@ export type OrcaUninstallPlan = {
   cliCommand: (OrcaUninstallSimpleEntry & { commandName: string }) | null
   backgroundService: OrcaUninstallSimpleEntry | null
   hookScripts: OrcaUninstallSimpleEntry | null
+  /** Workspace and global instruction files Orca wrote its block into; removing takes the block out. */
+  instructionFiles: OrcaUninstallSimpleEntry | null
   hosts: OrcaUninstallHostEntry[]
   /** This machine's terminal daemon, present only while one is running; stopping it ends open terminals. */
   terminalDaemon: OrcaUninstallSimpleEntry | null

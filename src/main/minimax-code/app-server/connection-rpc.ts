@@ -23,14 +23,17 @@ export type McodeRpcChannelDeps = {
   handleTransportFrame: (frame: Record<string, unknown>) => void
   closedError: () => Error | undefined
   diagnose: (message: string) => void
+  initialRpcId?: number
 }
 
 export class McodeRpcChannel {
   private readonly pendingRpc = new Map<string | number, PendingRpc>()
-  private nextRpcId = 0
+  private nextRpcId: number
   private initialized?: McodeInitializeResult
 
-  constructor(private readonly deps: McodeRpcChannelDeps) {}
+  constructor(private readonly deps: McodeRpcChannelDeps) {
+    this.nextRpcId = deps.initialRpcId ?? 0
+  }
 
   get initializeResult(): McodeInitializeResult | undefined {
     return this.initialized
@@ -129,6 +132,13 @@ export class McodeRpcChannel {
     }
     const method = asString(record.method)
     if (!method) {
+      if (
+        this.deps.initialRpcId !== undefined &&
+        typeof id === 'number' &&
+        id <= this.deps.initialRpcId
+      ) {
+        return
+      }
       this.deps.diagnose('Ignored MiniMax Code response with no pending caller')
       return
     }

@@ -317,6 +317,7 @@ function SessionOptionPopover(props: {
             {model.kind.type === 'select' && !model.action ? (
               <NativeChatModelCombobox
                 choices={model.kind.choices}
+                agent={props.agent}
                 currentValue={model.fallbackModel ?? model.kind.currentValue}
                 readOnly={!model.settable}
                 readOnlyReason={modelReason}

@@ -13,6 +13,8 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getChatAppearanceSearchEntries } from '../appearance/chat/chat-appearance-search'
 import { ChatTurnActivitySetting } from './ChatTurnActivitySetting'
 import { getChatTurnActivityTitle } from './chat-turn-activity-search'
+import { ReasoningTranslationSetting } from './ReasoningTranslationSetting'
+import { getReasoningTranslationTitle } from './reasoning-translation-search'
 import { getChatBehaviorTitle } from './chat-behavior-search'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ChatAgentLaunchSettings } from './ChatAgentLaunchSettings'
@@ -106,6 +108,15 @@ export function ChatSettingsSection({
             forceVisible={matchesSettingsSearch(query, [
               { title },
               { title: getChatTurnActivityTitle(t) }
+            ])}
+          />
+          <ReasoningTranslationSetting
+            settings={settings}
+            updateSettings={updateSettings}
+            hostScope={hostScope}
+            forceVisible={matchesSettingsSearch(query, [
+              { title },
+              { title: getReasoningTranslationTitle(t) }
             ])}
           />
           {showDesktopOnlySettings ? (

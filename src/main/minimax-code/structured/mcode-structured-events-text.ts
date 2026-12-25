@@ -24,7 +24,7 @@ export class McodeTextStreams {
       return
     }
     this.streams.set(key, { channel })
-    events.push({ type: 'text.delta', item: { stream: key }, channel, text })
+    events.push({ type: 'text.delta', item: { id: key }, channel, text })
   }
 
   emitFull(
@@ -38,7 +38,7 @@ export class McodeTextStreams {
       this.streams.delete(key)
       events.push({
         type: 'text.close',
-        item: { stream: key },
+        item: { id: key },
         ...(text.length > 0 ? { text } : {})
       })
       return
@@ -46,13 +46,13 @@ export class McodeTextStreams {
     if (text.length === 0) {
       return
     }
-    events.push({ type: 'text.delta', item: { stream: key }, channel, text })
-    events.push({ type: 'text.close', item: { stream: key } })
+    events.push({ type: 'text.delta', item: { id: key }, channel, text })
+    events.push({ type: 'text.close', item: { id: key }, text })
   }
 
   closeAll(events: ProviderTimelineEvent[]): void {
     for (const key of this.streams.keys()) {
-      events.push({ type: 'text.close', item: { stream: key } })
+      events.push({ type: 'text.close', item: { id: key } })
     }
     this.streams.clear()
   }

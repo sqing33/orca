@@ -35,6 +35,17 @@ import {
   applyMcodePermissionMode,
   isUnsupportedMcodePermissionMode
 } from './mcode-structured-permission-mode'
+import {
+  keptMcodeStartTime,
+  prepareMcodeRelayOrAdmit,
+  type McodeRelayedProcess
+} from '../relay/mcode-relay-launch'
+import { mcodeSessionRelayOpenWork } from '../relay/mcode-relay-reattach'
+import {
+  cancelMcodeTurn,
+  mcodeBackgroundTaskStops,
+  stopMcodeBackgroundTasks
+} from './mcode-structured-session-cancel'
 
 export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdapter {
   private readonly sessions = new Map<string, McodeSession>()
@@ -65,6 +76,7 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
     const attempt = this.starts.begin(input.signal)
     let session: McodeSession | undefined
     let connection: McodeConnection | undefined
+    let relayed: McodeRelayedProcess | null = null
     let releaseAdmission: (() => void) | undefined
     try {
       if (attempt.signal.aborted) {
@@ -93,6 +105,12 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
           new Error('MiniMax Code closed while starting')
         )
       }
+      ;({ relayed, releaseAdmission } = await prepareMcodeRelayOrAdmit(
+        input,
+        spec,
+        this.deps.openConnection !== undefined,
+        () => attempt.signal.aborted
+      ))
       const exitRef: {
         handler?: (error: Error, info: { expected: boolean; exit: unknown }) => void
       } = {}
@@ -101,19 +119,40 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
         ((launchSpec: ProviderProcessLaunch, options: McodeConnectionOptions) =>
           new McodeConnection(launchSpec, options))
       connection = openConnection(spec, {
+        ...(relayed
+          ? {
+              managed: relayed.managed,
+              idPrefix: relayed.idPrefix,
+              initialRpcId: relayed.initialRpcId
+            }
+          : {}),
         onExit: (error, info) => exitRef.handler?.(error, info),
         onDiagnostic: (message) =>
           this.deps.logger.warn(message, {
             scope: 'minimax-code-app-server',
             sessionId: id
-          })
+          }),
+        ...(launch.authContext ? { authContext: launch.authContext } : {})
       })
       const generation = randomUUID()
       const sessionDeps: McodeSessionDeps = {
         logger: this.deps.logger,
-        onLifecycle: this.deps.onLifecycle
+        onLifecycle: this.deps.onLifecycle,
+        ...(this.deps.persistResumePoint
+          ? { persistResumePoint: this.deps.persistResumePoint }
+          : {}),
+        ...(this.deps.onChildWorkEvidence
+          ? { onChildWorkEvidence: this.deps.onChildWorkEvidence }
+          : {})
       }
-      session = new McodeSession(input, generation, launch, connection, sessionDeps)
+      session = new McodeSession(
+        input,
+        generation,
+        launch,
+        connection,
+        sessionDeps,
+        relayed ?? undefined
+      )
       exitRef.handler = (error, info) => session?.handleExit(error, info)
       this.sessions.set(id, session)
       watchMcodeStartExit(session, input, this.endings)
@@ -123,7 +162,7 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
         () => releaseAdmission?.()
       )
       releaseAdmission = undefined
-      await startMcodeSession(session, input, this.deps.logger)
+      await startMcodeSession(session, input, this.deps.logger, this.deps.keptWork)
       if (session.connection.closed || attempt.signal.aborted) {
         const ending = attempt.signal.aborted ? undefined : this.endings.get(id, session.generation)
         throw ending ?? new Error('MiniMax Code exited while starting')
@@ -131,7 +170,7 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
       const process = await captureMcodeProcessIdentity(
         session,
         input,
-        this.deps.readProcessStartTime
+        keptMcodeStartTime(relayed, this.deps.readProcessStartTime)
       )
       if (session.connection.closed || attempt.signal.aborted) {
         const ending = attempt.signal.aborted ? undefined : this.endings.get(id, session.generation)
@@ -143,7 +182,9 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
         launchAccount: { kind: 'untracked' }
       }
     } catch (error) {
+      releaseAdmission?.()
       if (!session) {
+        await relayed?.managed.close().catch(() => undefined)
         if (connection) {
           await connection.close().catch(() => {})
         }
@@ -180,23 +221,13 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
     )
   }
 
-  cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = async (input) => {
-    const session = this.sessions.get(input.sessionId)
-    if (!session || session.input.fence !== input.fence) {
-      return { cancelled: false }
-    }
-    const turnId = await (input.resolveLiveTurnId?.() ?? session.liveTurnId())
-    if (input.turnId !== undefined && input.turnId !== turnId) {
-      return { cancelled: false }
-    }
-    if (!turnId && !session.holdsDispatch()) {
-      return { cancelled: false }
-    }
-    await session.abortTurn()
-    return { cancelled: true, ...(turnId ? { turnId } : {}) }
-  }
+  cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = (input) =>
+    cancelMcodeTurn(this.sessions, input)
 
   supportsTurnInterrupt = (sessionId: string): boolean => this.sessions.has(sessionId)
+
+  backgroundTaskStops = mcodeBackgroundTaskStops(this.sessions)
+  stopBackgroundTasks = stopMcodeBackgroundTasks(this.sessions)
   awaitStoppedRequestEnd: NonNullable<StructuredAgentSessionAdapter['awaitStoppedRequestEnd']> = (
     id,
     at
@@ -239,6 +270,8 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
   > = isUnsupportedMcodePermissionMode
 
   holdsDispatch = (id: string): boolean => this.sessions.get(id)?.holdsDispatch() ?? false
+  relayOpenWork = (id: string, working: boolean) =>
+    mcodeSessionRelayOpenWork(this.sessions.get(id), working)
   liveTurnId = (id: string): string | null | undefined => this.sessions.get(id)?.liveTurnId()
   steeringMode = (): 'queue' => 'queue'
   takesSendNow = (): boolean => false
