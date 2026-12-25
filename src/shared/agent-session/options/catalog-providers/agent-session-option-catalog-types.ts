@@ -52,6 +52,9 @@ export type CatalogModel = {
   id: string
   label: string
   description?: string
+  /** Provider/channel grouping shown as tabs when a catalog spans several channels. */
+  channelId?: string
+  channelLabel?: string
   isDefault?: boolean
   /** The model this listed row runs (Claude's alias `opus` → `claude-opus-5-5`), where the host's listing states it. */
   resolvedModel?: string

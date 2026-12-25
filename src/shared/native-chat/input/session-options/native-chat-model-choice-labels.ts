@@ -26,16 +26,13 @@ function labelContainsToken(label: string, token: string): boolean {
   return lower === needle || lower.includes(`(${needle})`)
 }
 
-// Why weak and per list: native chat rebuilds descriptors on streamed renders; catalogs are replaced, never mutated.
-const disambiguatedByModels = new WeakMap<
-  readonly Pick<CatalogModel, 'id' | 'label'>[],
-  readonly string[]
->()
+type LabeledModel = Pick<CatalogModel, 'id' | 'label' | 'channelId' | 'channelLabel'>
 
-/** Qualify colliding model labels with their provider route or full id, keeping choice values intact. */
-export function disambiguateModelChoiceLabels(
-  models: readonly Pick<CatalogModel, 'id' | 'label'>[]
-): readonly string[] {
+// Why weak and per list: native chat rebuilds descriptors on streamed renders; catalogs are replaced, never mutated.
+const disambiguatedByModels = new WeakMap<readonly LabeledModel[], readonly string[]>()
+
+/** Qualify colliding model labels with their channel, provider route or full id, keeping choice values intact. */
+export function disambiguateModelChoiceLabels(models: readonly LabeledModel[]): readonly string[] {
   const cached = disambiguatedByModels.get(models)
   if (cached) {
     return cached
@@ -49,6 +46,10 @@ export function disambiguateModelChoiceLabels(
   let result = models.map((model) => {
     if (!duplicated.has(labelKey(model.label))) {
       return model.label
+    }
+    const channel = model.channelLabel?.trim() || model.channelId?.trim()
+    if (channel && !labelContainsToken(model.label, channel)) {
+      return `${model.label} (${channel})`
     }
     const id = readableModelId(model.id)
     const slash = id.indexOf('/')
