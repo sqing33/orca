@@ -137,6 +137,64 @@ describe('translateReasoning', () => {
       )
     ).rejects.toThrow(/not configured/i)
   })
+
+  it('batches multiple prose pieces into one provider request while keeping code local', async () => {
+    const requests: string[] = []
+    installFetch(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: [{ content: string }, { content: string }]
+      }
+      requests.push(body.messages[1].content)
+      return Response.json({
+        choices: [{ message: { content: '{"translation":"第一段\\nZXQ0QXZ\\n第二段"}' } }]
+      })
+    })
+    const result = await translateReasoning(
+      {
+        text: 'First prose.\n\n```ts\nconst a = 1\n```\n\nSecond prose.',
+        targetLanguage: 'zh-CN'
+      },
+      {
+        settings: settings({ reasoningTranslationEngine: 'openaiCompatible' }),
+        readProvider: async () => provider
+      }
+    )
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toContain('ZXQ0QXZ')
+    expect(requests[0]).not.toContain('const a = 1')
+    expect(result.text).toContain('第一段')
+    expect(result.text).toContain('第二段')
+    expect(result.text).toContain('const a = 1')
+    expect(result.engine).toBe('openaiCompatible')
+  })
+
+  it('falls back to per-piece provider calls when a marker is not preserved', async () => {
+    const requests: string[] = []
+    installFetch(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: [{ content: string }, { content: string }]
+      }
+      requests.push(body.messages[1].content)
+      const translation = requests.length === 1 ? '缺少分隔标记' : `第${requests.length}段`
+      return Response.json({
+        choices: [{ message: { content: JSON.stringify({ translation }) } }]
+      })
+    })
+    const result = await translateReasoning(
+      {
+        text: 'First prose.\n\n```ts\nconst a = 1\n```\n\nSecond prose.',
+        targetLanguage: 'zh-CN'
+      },
+      {
+        settings: settings({ reasoningTranslationEngine: 'openaiCompatible' }),
+        readProvider: async () => provider
+      }
+    )
+    expect(requests).toHaveLength(3)
+    expect(result.text).toContain('第2段')
+    expect(result.text).toContain('第3段')
+    expect(result.text).toContain('const a = 1')
+  })
 })
 
 describe('parseTranslationReply', () => {
