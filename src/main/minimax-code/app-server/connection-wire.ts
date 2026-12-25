@@ -2,6 +2,7 @@
 
 import type { ManagedProviderProcess } from '../../provider-process/managed-provider-process'
 import { MCODE_API_PREFIX, asRecord, asString } from './protocol'
+import type { McodeDesktopAuthContext } from './desktop-auth'
 
 export const MCODE_MAX_LINE_BYTES = 16 * 1024 * 1024
 export const MCODE_MAX_QUEUED_WRITE_BYTES = 4 * MCODE_MAX_LINE_BYTES
@@ -47,6 +48,8 @@ export type McodeConnectionOptions = {
   idPrefix?: string
   /** First JSON-RPC id floor from the relay attach; answers at or below it belong to an older client. */
   initialRpcId?: number
+  /** Desktop-mode sign-in for an Orca-owned data directory; absent leaves the app-server's own. */
+  authContext?: McodeDesktopAuthContext
 }
 
 export type McodeStreamCallbacks = {

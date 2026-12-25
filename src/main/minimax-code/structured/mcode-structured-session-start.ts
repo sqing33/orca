@@ -103,6 +103,17 @@ export async function startMcodeSession(
   const listed = await waitStart(session, readMcodeModelsOptions(connection), signal)
   session.models = listed.models
   session.selectedModel = listed.selected ? minimaxModelSlug(listed.selected) : undefined
+  const savedModel = session.options.get('model')
+  if (
+    savedModel !== undefined &&
+    savedModel !== 'default' &&
+    listed.models.length > 0 &&
+    !listed.models.some((model) => model.id === savedModel)
+  ) {
+    // A removed preset provider leaves a stale saved slug; fall back to the app-server's own model.
+    session.options.delete('model')
+    session.options.delete('effort')
+  }
   session.providerTurns.start()
   if (reattached) {
     await waitStart(session, reattachMcodeTurn(session, keptWork, signal), signal)

@@ -34,6 +34,7 @@ import {
   type StructuredAgentSessionLogger
 } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import { claudeTakesFlagSettings, setClaudeStructuredOption } from './claude-structured-options'
+import { claudeModelOptionNeedsWrite } from './claude-preset-models'
 import type { ClaudeSession } from '../claude-structured-session-state'
 import {
   applyKeptClaudeModeOwed,
@@ -58,12 +59,7 @@ export async function applyClaudeMessageOptions(
   throwIfSignalAborted(signal)
   const model = options.model
   // Claude owns the model after a refusal fallback until a pick, which is sent even if unchanged.
-  const fallback = session.modelFallback
-  if (
-    model &&
-    (fallback?.picked ||
-      (session.appliedInputOptions.get('model') !== model && model !== fallback?.replaced))
-  ) {
+  if (model && claudeModelOptionNeedsWrite(session, model)) {
     await waitForPromiseWithSignal(
       setClaudeStructuredOption(session, { key: 'model', value: model }, timeoutMs),
       signal

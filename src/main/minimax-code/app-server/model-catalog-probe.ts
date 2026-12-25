@@ -20,7 +20,7 @@ import type { ProviderProcessLaunch } from '../../provider-process/provider-proc
 import type { resolveCliCommand } from '../../../shared/shell/command-resolution/node-cli-command-resolution'
 import type { AgentCliVersionReader } from '../../agent-launch/preflight/agent-cli-version-probe'
 import { AgentCliInstallationError } from '../../native-chat/agent-launch/agent-cli-installation-error'
-import { McodeConnection, McodeHttpError } from './connection'
+import { McodeConnection, McodeHttpError, type McodeConnectionOptions } from './connection'
 import { minimaxModelSlug, readMcodeModelsOptions } from './model-catalog'
 import {
   checkMcodeVersion,
@@ -28,6 +28,8 @@ import {
   mcodeRegion,
   resolveMcodeInvocation
 } from '../structured/mcode-structured-launch'
+import { resolveMcodeDesktopAuth } from './desktop-auth'
+import { preparePresetMcodeOverlay } from '../../preset-providers/preset-mcode-overlay'
 
 export type McodeSessionlessProbeConnection = Pick<McodeConnection, 'call' | 'close' | 'initialize'>
 
@@ -38,13 +40,17 @@ export type McodeModelCatalogProbeDeps = {
   resolveCommandSettings?: () => StructuredAgentCommandSettings
   resolveCommand?: typeof resolveCliCommand
   probeVersion?: AgentCliVersionReader
-  connect?: (launch: ProviderProcessLaunch) => McodeSessionlessProbeConnection
+  connect?: (
+    launch: ProviderProcessLaunch,
+    options?: McodeConnectionOptions
+  ) => McodeSessionlessProbeConnection
 }
 
 export function connectMcodeSessionlessProbe(
-  launch: ProviderProcessLaunch
+  launch: ProviderProcessLaunch,
+  options: McodeConnectionOptions = {}
 ): McodeSessionlessProbeConnection {
-  return new McodeConnection(launch, {})
+  return new McodeConnection(launch, options)
 }
 
 export function createMcodeModelCatalogProbe(
@@ -59,6 +65,7 @@ export function createMcodeModelCatalogProbe(
     assertStructuredAgentResolutionCurrent(operation)
     const accountDir = requireLegacyAgentSessionAccountHome(accountHome).path
     const workspace = cwd || homedir()
+    const desktopDir = accountDir || join(homedir(), '.minimax')
     const { env, command, prefixArgs } = await resolveMcodeInvocation({
       operation,
       accountDir,
@@ -73,14 +80,26 @@ export function createMcodeModelCatalogProbe(
       resolveWorkingDirectory: () => workspace
     })
     assertStructuredAgentResolutionCurrent(operation)
+    const region = mcodeRegion(env)
+    const overlay = await preparePresetMcodeOverlay(desktopDir).catch(() => undefined)
+    const authContext =
+      overlay?.dataDir === undefined
+        ? undefined
+        : await resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
+    const launchEnv =
+      overlay?.dataDir && authContext ? { ...env, MINIMAX_DATA_DIR: overlay.dataDir } : env
     return {
       identity: { command, prefixArgs, cwd: workspace },
       inputStamp: await agentModelCatalogInputStamp({
         command,
         prefixArgs,
         cwd: workspace,
-        env,
-        configFiles: [join(accountDir, 'config.yaml'), join(accountDir, '.config-state.json')],
+        env: launchEnv,
+        configFiles: [
+          join(accountDir, 'config.yaml'),
+          join(accountDir, '.config-state.json'),
+          ...(overlay?.dataDir && authContext ? [join(overlay.dataDir, 'config.yaml')] : [])
+        ],
         inspectInstallPackage: true
       }),
       run: async (
@@ -105,13 +124,18 @@ export function createMcodeModelCatalogProbe(
           command,
           prefixArgs,
           cwd: workspace,
-          env,
-          region: mcodeRegion(env),
+          env: launchEnv,
+          region,
           previous: null,
-          workspace
+          workspace,
+          ...(overlay?.dataDir && authContext ? { dataDir: overlay.dataDir, authContext } : {})
         })
         return runAgentModelCatalogSession(
-          () => (deps.connect ?? connectMcodeSessionlessProbe)(launch),
+          () =>
+            (deps.connect ?? connectMcodeSessionlessProbe)(
+              launch,
+              authContext ? { authContext } : {}
+            ),
           async (connection): Promise<AgentModelCatalogSuccess> => {
             await connection.initialize()
             let listed

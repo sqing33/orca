@@ -236,7 +236,7 @@ export async function acquireClaudeSession(
     ).catch((error: unknown) => {
       throw childEnded ?? error
     })
-    if (input.targetAccount) {
+    if (input.targetAccount && !launch.presetProvider) {
       await verifyClaudeTargetAuth(connection, initProof, deps.requestTimeoutMs)
     }
     acquisitions.assertCurrent(sessionId, attempt)
@@ -274,7 +274,8 @@ export async function acquireClaudeSession(
     session.liveFullAccess = permissions.liveFullAccess
     adoptClaudeStructuredSpawnOptions(session, {
       ...launch.savedOptions,
-      sdkOptions: launch.options
+      sdkOptions: launch.options,
+      preset: launch
     })
     acquisitions.deleteIfCurrent(sessionId, attempt)
     await publication.publishClaudeSessionAttempt({

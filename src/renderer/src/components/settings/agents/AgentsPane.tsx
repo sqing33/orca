@@ -60,6 +60,7 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
+import { PresetProvidersSection } from './preset-providers/PresetProvidersSection'
 
 type AgentSettingProps = {
   settings: GlobalSettings
@@ -96,6 +97,7 @@ export function AgentsPane({
         hostScope={hostScope}
         renderPermissions={renderAgentPermissions}
       />
+      <PresetProvidersSection target={hostScope.target} />
       <SettingsGroup>
         <SearchableSetting
           className="@container"

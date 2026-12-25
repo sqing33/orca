@@ -177,8 +177,12 @@ export class McodeConnection {
     this.managed.onExit(() => listener(this.closing))
   }
 
-  initialize(): Promise<McodeInitializeResult> {
-    return this.rpc.initialize()
+  async initialize(): Promise<McodeInitializeResult> {
+    const result = await this.rpc.initialize()
+    if (this.options.authContext) {
+      await this.notify('runtime/authContext', { context: this.options.authContext })
+    }
+    return result
   }
 
   get initializeResult(): McodeInitializeResult | undefined {

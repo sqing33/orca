@@ -96,9 +96,12 @@ export function AgentChoiceFields({
   layout = 'stacked',
   liveCatalog,
   usesSeedModels,
+  afterModel,
   onSelect
 }: Omit<AgentChoiceControlsProps, 'onChange'> & {
   onSelect: (patch: AgentChoicePatch) => void
+  /** Rendered right after the model menu, before the option menus. */
+  afterModel?: React.ReactNode
 }): React.JSX.Element | null {
   const t = useTranslate()
   const picksModel = sourceControlActionAgentPicksModel(agent)
@@ -199,6 +202,7 @@ export function AgentChoiceFields({
           onChange={(model) => onSelect({ model: model === AGENT_DEFAULT_VALUE ? null : model })}
         />
       ) : null}
+      {afterModel}
       {catalog?.models.length && usesSeedModels ? (
         <p data-agent-model-list-fallback className="text-xs text-muted-foreground">
           {t(

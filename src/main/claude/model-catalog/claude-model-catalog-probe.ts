@@ -13,7 +13,7 @@ import {
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { runClaudeBackgroundAttempts } from '../../../shared/text-generation/launch/claude-background-run-isolation'
 import { listedModels } from '../structured/launch/claude-structured-model-catalog'
-import { readClaudeCatalogObservation } from './claude-model-catalog-observation'
+import { readClaudeCatalogObservation, withPresetModels } from './claude-model-catalog-observation'
 import { readClaudeControlResponses } from '../sdk-transport/claude-control-responses'
 import { claudeStructuredLaunchArgs } from '../structured/launch/claude-structured-launch-args'
 import { AgentModelCatalogUnavailableError } from '../../native-chat/agent-model-catalog/agent-model-catalog-unavailable'
@@ -289,7 +289,8 @@ export function createClaudeModelCatalogProbe(
           }
           throw outcome
         }
-        return readClaudeCatalogObservation(readClaudeControlResponses(outcome), env, account)
+        const replies = readClaudeControlResponses(outcome)
+        return withPresetModels(readClaudeCatalogObservation(replies, env, account))
       }
     }
   }

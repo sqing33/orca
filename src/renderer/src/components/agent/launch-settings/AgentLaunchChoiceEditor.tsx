@@ -15,6 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useResetUndo } from '@/lib/notifications/reset-undo'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { AgentChoiceFields } from './AgentChoiceControls'
+import { ClaudeSubagentModelSetting } from './ClaudeSubagentModelSetting'
 import { useAgentSettingsModelCatalog } from './use-agent-settings-model-catalog'
 
 export function AgentLaunchChoiceEditor({
@@ -128,6 +129,11 @@ export function AgentLaunchChoiceEditor({
           usesSeedModels={usesSeedModels}
           onOpenChange={onOpenChange}
           optionIds={['effort']}
+          afterModel={
+            agent === 'claude' ? (
+              <ClaudeSubagentModelSetting target={catalogTarget ?? undefined} />
+            ) : undefined
+          }
           onSelect={(patch) => commit(patch)}
         />
         {permission ? (
