@@ -1,29 +1,40 @@
 import type { RelayControlClientOptions } from './relay-control-client-options'
-import { randomUUID } from 'node:crypto'
-import WebSocket, { type RawData } from 'ws'
+import type { default as WebSocket, RawData } from 'ws'
 import { MOBILE_RELAY_CLOSE_CODE } from '../../../../shared/remote-runtime/relay/mobile-relay-close-codes'
 import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
 import {
-  RelayConnectionOpenMessageSchema,
-  RelayControlErrorMessageSchema,
-  RelayDrainMessageSchema,
-  RelayHostChallengeMessageSchema,
-  RelayHostHelloAckMessageSchema,
-  encodeRelayHostHello,
+  RelayHostInfoMessageSchema,
   parseRelayControlMessage,
+  type RelayDeviceCredentialInstalledMessage,
+  type RelayDeviceCredentialInstallStatusResultMessage,
+  type RelayDeviceResumeConfirmedMessage,
   type RelayHostHelloAckMessage,
+  type RelayHostInfoMessage,
   type RelayInviteCreatedMessage
 } from './relay-control-protocol'
 import { RelayControlRequests } from './relay-control-requests'
 import type { DeviceCredentialInstallAuthorization } from './relay-control-requests'
-
-import { proveRelayHostChallenge } from './relay-control-challenge'
+import {
+  createControlInvite,
+  confirmControlResume,
+  installControlCredential,
+  readControlCredentialInstallStatus,
+  revokeControlDevice
+} from './relay-control-client-credentials'
+import { RelayControlEnrollment } from './relay-control-client-enrollment'
+import {
+  dispatchActiveRelayControlMessage,
+  isRelayControlLive,
+  readRelayControlError,
+  sendRelayControlPayload,
+  sendRelayHostHello,
+  type RelayControlState
+} from './relay-control-client-dispatch'
+import { handleRelayProofMessage } from './relay-control-client-proof'
 import { RelayControlLiveness } from './relay-control-liveness'
 import { closeRelayControlSocket } from './relay-control-socket-close'
 import { createRelayControlSocket } from './relay-control-socket-factory'
 import { controlWebSocketUrl } from './relay-control-url'
-
-type RelayControlState = 'idle' | 'opening' | 'proving' | 'active' | 'draining' | 'closed'
 
 const RELAY_CONTROL_CONNECT_DEADLINE_MS = 15_000
 
@@ -33,6 +44,7 @@ export class RelayControlClient {
   private readonly createSocket: NonNullable<RelayControlClientOptions['createSocket']>
   private readonly liveness: RelayControlLiveness
   private readonly requests: RelayControlRequests
+  private readonly enrollment: RelayControlEnrollment
   private socket: WebSocket | null = null
   private state: RelayControlState = 'idle'
   private renewedWhileConnecting: string | null = null
@@ -58,6 +70,11 @@ export class RelayControlClient {
     })
     this.requests = new RelayControlRequests(options.onPendingChanged, (timeout) =>
       this.liveness.noteRequestTimeout(timeout)
+    )
+    this.enrollment = new RelayControlEnrollment(
+      options,
+      () => this.socket !== null && (this.state === 'active' || this.state === 'draining'),
+      (payload) => this.sendActive(payload)
     )
     this.createSocket = options.createSocket ?? createRelayControlSocket
   }
@@ -104,11 +121,7 @@ export class RelayControlClient {
   }
 
   isLive(): boolean {
-    return (
-      (this.state === 'active' || this.state === 'draining') &&
-      this.socket !== null &&
-      this.socket.readyState === WebSocket.OPEN
-    )
+    return isRelayControlLive(this.state, this.socket)
   }
 
   // A renewal that lands while this control is still connecting cannot be sent yet. Its hello
@@ -122,15 +135,22 @@ export class RelayControlClient {
     this.sendActive({ type: 'auth-refresh', relayJwt })
   }
 
-  createInvite(
-    relayDeviceId: string,
-    reqId: string = randomUUID()
-  ): Promise<RelayInviteCreatedMessage> {
-    return this.requests.createInvite(reqId, relayDeviceId, (payload) => this.sendActive(payload))
+  createInvite(relayDeviceId: string, reqId?: string): Promise<RelayInviteCreatedMessage> {
+    return createControlInvite(
+      this.requests,
+      (payload) => this.sendActive(payload),
+      relayDeviceId,
+      reqId
+    )
   }
 
-  revokeDevice(relayDeviceId: string, reqId: string = randomUUID()): Promise<void> {
-    return this.requests.revokeDevice(reqId, relayDeviceId, (payload) => this.sendActive(payload))
+  revokeDevice(relayDeviceId: string, reqId?: string): Promise<void> {
+    return revokeControlDevice(
+      this.requests,
+      (payload) => this.sendActive(payload),
+      relayDeviceId,
+      reqId
+    )
   }
 
   installCredential(input: {
@@ -139,25 +159,34 @@ export class RelayControlClient {
     newResumeTokenHash: string
     expectedCurrentHash?: string
     authorization: DeviceCredentialInstallAuthorization
-  }): ReturnType<RelayControlRequests['installCredential']> {
-    const { reqId, ...request } = input
-    return this.requests.installCredential(reqId, request, (payload) => this.sendActive(payload))
+  }): Promise<RelayDeviceCredentialInstalledMessage> {
+    return installControlCredential(this.requests, (payload) => this.sendActive(payload), input)
   }
 
   credentialInstallStatus(
     relayDeviceId: string,
     reqId: string
-  ): ReturnType<RelayControlRequests['credentialInstallStatus']> {
-    return this.requests.credentialInstallStatus(reqId, relayDeviceId, (payload) =>
-      this.sendActive(payload)
+  ): Promise<RelayDeviceCredentialInstallStatusResultMessage> {
+    return readControlCredentialInstallStatus(
+      this.requests,
+      (payload) => this.sendActive(payload),
+      relayDeviceId,
+      reqId
     )
   }
 
-  confirmResume(
-    basisConnId: string,
-    reqId: string
-  ): ReturnType<RelayControlRequests['confirmResume']> {
-    return this.requests.confirmResume(reqId, basisConnId, (payload) => this.sendActive(payload))
+  confirmResume(basisConnId: string, reqId: string): Promise<RelayDeviceResumeConfirmedMessage> {
+    return confirmControlResume(
+      this.requests,
+      (payload) => this.sendActive(payload),
+      basisConnId,
+      reqId
+    )
+  }
+
+  sendHostInfo(info: RelayHostInfoMessage): void {
+    const parsed = RelayHostInfoMessageSchema.parse(info)
+    this.sendActive(parsed)
   }
 
   closeNow(hostCloseReason?: RelayHostCloseReason): void {
@@ -180,12 +209,7 @@ export class RelayControlClient {
     }
     this.state = 'proving'
     this.handshakePhase = 'awaiting-challenge'
-    this.socket.send(
-      encodeRelayHostHello({
-        ...this.options,
-        hostPublicKeyB64: this.options.keypair.publicKeyB64
-      })
-    )
+    sendRelayHostHello(this.socket, this.options)
   }
 
   private handleMessage(raw: RawData): void {
@@ -194,13 +218,11 @@ export class RelayControlClient {
       this.failProtocol('invalid control JSON')
       return
     }
-    const controlError = RelayControlErrorMessageSchema.safeParse(message)
+    const controlError = readRelayControlError(message, (m) => this.requests.resolveMessage(m))
     // Control errors in proving must retain their cause instead of becoming credential failure 4401.
-    if (controlError.success) {
-      if (!this.requests.resolveMessage(message)) {
-        this.controlErrorCode = /^[a-z0-9_]{1,48}$/.test(controlError.data.code)
-          ? controlError.data.code
-          : 'unrecognized'
+    if (controlError.handled) {
+      if (controlError.code) {
+        this.controlErrorCode = controlError.code
         console.warn(`[relay] control-error code=${this.controlErrorCode} state=${this.state}`)
       }
       return
@@ -216,70 +238,43 @@ export class RelayControlClient {
     if (this.liveness.handleLivenessMessage(message)) {
       return
     }
-    const connection = RelayConnectionOpenMessageSchema.safeParse(message)
-    if (connection.success) {
-      // Drain refuses new phones but still owns conn-opens issued earlier; dropping them strands pending attaches.
-      this.options.onConnectionOpen(connection.data)
-      return
-    }
-    const drain = RelayDrainMessageSchema.safeParse(message)
-    if (drain.success) {
-      this.state = 'draining'
-      this.options.onDrain(drain.data)
-      return
-    }
-    if (this.requests.resolveMessage(message)) {
-      return
-    }
-    // Remote-wire compatibility requires dropping unknown well-formed frames and late replies.
-    // Closing control would orphan every phone through reconnect throttling.
-    const messageType = typeof message.type === 'string' ? message.type : 'unknown'
-    console.warn(`[relay] ignoring unrecognized control message type=${messageType}`)
+    dispatchActiveRelayControlMessage({
+      message,
+      options: this.options,
+      requests: this.requests,
+      enrollment: this.enrollment,
+      setDraining: () => {
+        this.state = 'draining'
+      }
+    })
   }
 
   private handleProofMessage(message: Record<string, unknown>): void {
-    const challenge = RelayHostChallengeMessageSchema.safeParse(message)
-    if (challenge.success) {
-      const proof = proveRelayHostChallenge(challenge.data, this.options, this.relayOrigin)
-      if ('failure' in proof) {
-        this.failProtocol(proof.failure)
-        return
+    handleRelayProofMessage({
+      message,
+      options: this.options,
+      relayOrigin: this.relayOrigin,
+      socket: () => this.socket,
+      onFailure: (reason) => this.failProtocol(reason),
+      onClose: () => this.closeNow(),
+      onChallengeAck: () => {
+        this.handshakePhase = 'awaiting-ack'
+      },
+      accept: (ack) => {
+        this.state = 'active'
+        this.liveness.start()
+        this.connectResolve?.(ack)
+        this.clearConnectPromise()
+        if (this.renewedWhileConnecting) {
+          this.sendActive({ type: 'auth-refresh', relayJwt: this.renewedWhileConnecting })
+          this.renewedWhileConnecting = null
+        }
       }
-      // Connect race: only the first path to deliver a valid challenge answers; the rest close unanswered.
-      if (this.options.claimChallenge?.() === false) {
-        this.closeNow()
-        return
-      }
-      this.socket?.send(
-        JSON.stringify({
-          type: 'host-challenge-ack',
-          challengeId: challenge.data.challengeId,
-          proofB64: proof.proofB64
-        })
-      )
-      this.handshakePhase = 'awaiting-ack'
-      return
-    }
-    const ack = RelayHostHelloAckMessageSchema.safeParse(message)
-    if (!ack.success) {
-      this.failProtocol('invalid host proof message')
-      return
-    }
-    this.state = 'active'
-    this.liveness.start()
-    this.connectResolve?.(ack.data)
-    this.clearConnectPromise()
-    if (this.renewedWhileConnecting) {
-      this.sendActive({ type: 'auth-refresh', relayJwt: this.renewedWhileConnecting })
-      this.renewedWhileConnecting = null
-    }
+    })
   }
 
-  private sendActive(payload: Record<string, unknown>): void {
-    if (!this.socket || (this.state !== 'active' && this.state !== 'draining')) {
-      throw new Error('relay_control_not_active')
-    }
-    this.socket.send(JSON.stringify(payload))
+  private sendActive(payload: object): void {
+    sendRelayControlPayload(this.socket, this.state, payload)
   }
 
   private failProtocol(reason: string | Error): void {

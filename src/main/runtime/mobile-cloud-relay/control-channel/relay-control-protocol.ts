@@ -38,7 +38,7 @@ const ConnectionKindSchema = lazyZodSchema(() => z.enum(['invite', 'resume']))
 // Strict deployed cells reject new hello keys; mirror contract capabilities in upgrade headers.
 export const RELAY_HOST_CAPABILITY_HEADERS = {
   'x-orca-host-capabilities':
-    'pending-conn-details,idle-regional-rehome-v1,client-keepalive-v1,early-e2ee-hello-v1'
+    'pending-conn-details,idle-regional-rehome-v1,client-keepalive-v1,early-e2ee-hello-v1,enrollment-v1,host-info-v1'
 } as const
 
 // Mirror relay-contract RELAY_CLIENT_KEEPALIVE_*: sent only after a relay's keepalive-offer. The
@@ -169,6 +169,106 @@ export const RelayDeviceResumeConfirmedMessageSchema = lazyZodSchema(() =>
     type: z.literal('device-resume-confirmed')
   }).strict()
 )
+
+const EnrollmentKdfSchema = lazyZodSchema(() =>
+  z
+    .object({
+      name: z.literal('scrypt'),
+      N: z
+        .number()
+        .int()
+        .min(1024)
+        .max(1 << 20),
+      r: z.number().int().min(1).max(64),
+      p: z.number().int().min(1).max(16),
+      keyLen: z.number().int().min(16).max(64)
+    })
+    .strict()
+)
+
+const NonEmptyB64Schema = lazyZodSchema(() =>
+  z
+    .string()
+    .min(1)
+    .max(256)
+    .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/)
+)
+
+const CanonicalB6432Schema = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9+/]{43}=$/))
+
+export const RelayHostInfoMessageSchema = lazyZodSchema(() =>
+  z
+    .object({
+      type: z.literal('host-info'),
+      v: z.literal(1),
+      displayName: z.string().min(1).max(64),
+      platform: z.string().min(1).max(32).optional(),
+      appVersion: z.string().min(1).max(128).optional(),
+      enrollEnabled: z.boolean()
+    })
+    .strict()
+)
+
+export const RelayEnrollBeginMessageSchema = lazyZodSchema(() =>
+  z
+    .object({
+      type: z.literal('enroll-begin'),
+      v: z.literal(1),
+      reqId: OpaqueIdSchema,
+      relayDeviceId: OpaqueIdSchema,
+      clientPublicKeyB64: CanonicalB6432Schema,
+      clientName: z.string().min(1).max(64)
+    })
+    .strict()
+)
+
+export const RelayEnrollChallengeMessageSchema = lazyZodSchema(() =>
+  z
+    .object({
+      type: z.literal('enroll-challenge'),
+      v: z.literal(1),
+      reqId: OpaqueIdSchema,
+      saltB64: NonEmptyB64Schema,
+      kdf: EnrollmentKdfSchema,
+      nonceB64: NonEmptyB64Schema
+    })
+    .strict()
+)
+
+export const RelayEnrollCompleteMessageSchema = lazyZodSchema(() =>
+  z
+    .object({
+      type: z.literal('enroll-complete'),
+      v: z.literal(1),
+      reqId: OpaqueIdSchema,
+      proofB64: NonEmptyB64Schema
+    })
+    .strict()
+)
+
+export const RelayEnrollApprovedMessageSchema = lazyZodSchema(() =>
+  z
+    .object({
+      type: z.literal('enroll-approved'),
+      v: z.literal(1),
+      reqId: OpaqueIdSchema,
+      relayDeviceId: OpaqueIdSchema
+    })
+    .strict()
+)
+
+export type RelayHostInfoMessage = z.infer<typeof RelayHostInfoMessageSchema>
+export type RelayEnrollBeginMessage = z.infer<typeof RelayEnrollBeginMessageSchema>
+export type RelayEnrollChallengeMessage = z.infer<typeof RelayEnrollChallengeMessageSchema>
+export type RelayEnrollCompleteMessage = z.infer<typeof RelayEnrollCompleteMessageSchema>
+export type RelayEnrollApprovedMessage = z.infer<typeof RelayEnrollApprovedMessageSchema>
+export type RelayEnrollErrorReply = { type: 'control-error'; reqId: string; code: string }
+export type RelayEnrollmentContext = {
+  relayHostId: string
+  ownerIdentityKey: string
+}
+export type RelayEnrollBeginReply = RelayEnrollChallengeMessage | RelayEnrollErrorReply
+export type RelayEnrollCompleteReply = RelayEnrollApprovedMessage | RelayEnrollErrorReply
 
 // Strip new fields instead of rejecting newer relay retry hints.
 export const RelayControlErrorMessageSchema = lazyZodSchema(() =>

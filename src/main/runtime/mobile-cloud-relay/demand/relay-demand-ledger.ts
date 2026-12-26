@@ -8,6 +8,7 @@ type RelayDemandLedgerOptions = {
   botShareDevices?: () => readonly { relayBinding?: RelayDeviceBinding }[]
   revokeOutbox: RelayRevokeOutbox
   relayHostId: string
+  alwaysOn?: boolean
   now?: () => number
 }
 
@@ -37,6 +38,9 @@ export class RelayDemandLedger {
   }
 
   hasDemand(ownerIdentityKey: string): boolean {
+    if (this.options.alwaysOn) {
+      return true
+    }
     if (this.transientRefs.size > 0) {
       return true
     }

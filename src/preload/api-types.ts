@@ -42,6 +42,7 @@ import type { BitbucketApi, HostedReviewApi } from './api/hosted-review/hosted-r
 import type { JiraApi } from './api/work-items/jira-api'
 import type { LinearApi } from './api/work-items/linear-api'
 import type { MobileApi } from './api/mobile/mobile-api'
+import type { SelfHostedRelayApi } from './api/self-hosted-relay-api'
 import type { NativeChatApi } from './api/native-chat/native-chat-api'
 import type { OnboardingApi, StarNagApi } from './api/onboarding/onboarding-api'
 import type { OrcaProfileApi } from './api/profiles/orca-profile-api'
@@ -194,6 +195,7 @@ export type PreloadApi = {
   >
   runtime: RuntimeApi['runtime']
   runtimeEnvironments: RuntimeApi['runtimeEnvironments']
+  selfHostedRelay?: SelfHostedRelayApi
   rateLimits: RateLimitsApi
   opencodeGoCredentials: {
     getStatus: () => Promise<{ apiKeyConfigured: boolean }>

@@ -56,6 +56,8 @@ export const RELAY_HOST_CAPABILITY_IDLE_REGIONAL_REHOME = 'idle-regional-rehome-
 export const RELAY_HOST_CAPABILITY_CLIENT_KEEPALIVE = 'client-keepalive-v1'
 // Host accepts an optional e2eeHello on conn-open and can attach with early auth/e2ee_ready headers.
 export const RELAY_HOST_CAPABILITY_EARLY_E2EE_HELLO = 'early-e2ee-hello-v1'
+export const RELAY_HOST_CAPABILITY_ENROLLMENT = 'enrollment-v1'
+export const RELAY_HOST_CAPABILITY_HOST_INFO = 'host-info-v1'
 // Fast-connect WebSocket upgrade headers (strictly additive; older peers ignore them and use frame auth).
 // Phone auth uses standard Authorization Bearer so mobile HTTP clients strip it on cross-origin redirects.
 export const RELAY_PHONE_AUTH_HEADER = 'authorization'
@@ -208,6 +210,74 @@ export const DrainSchema = z
 
 export const HeartbeatSchema = z.object({ t: EpochMsSchema }).strict()
 
+const EnrollmentKdfSchema = z
+  .object({
+    name: z.literal('scrypt'),
+    N: z.number().int().min(1024).max(1 << 20),
+    r: z.number().int().min(1).max(64),
+    p: z.number().int().min(1).max(16),
+    keyLen: z.number().int().min(16).max(64)
+  })
+  .strict()
+
+const Base64StringSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/)
+const Base6432CanonicalSchema = z.string().regex(/^[A-Za-z0-9+/]{43}=$/)
+
+export const HostInfoSchema = z
+  .object({
+    type: z.literal('host-info'),
+    v: z.literal(1),
+    displayName: z.string().min(1).max(64),
+    platform: z.string().min(1).max(32).optional(),
+    appVersion: z.string().min(1).max(128).optional(),
+    enrollEnabled: z.boolean()
+  })
+  .strict()
+
+export const EnrollBeginSchema = z
+  .object({
+    type: z.literal('enroll-begin'),
+    v: z.literal(1),
+    reqId: OpaqueIdSchema,
+    relayDeviceId: OpaqueIdSchema,
+    clientPublicKeyB64: Base6432CanonicalSchema,
+    clientName: z.string().min(1).max(64)
+  })
+  .strict()
+
+export const EnrollCompleteSchema = z
+  .object({
+    type: z.literal('enroll-complete'),
+    v: z.literal(1),
+    reqId: OpaqueIdSchema,
+    proofB64: Base64StringSchema
+  })
+  .strict()
+
+export const EnrollChallengeSchema = z
+  .object({
+    type: z.literal('enroll-challenge'),
+    v: z.literal(1),
+    reqId: OpaqueIdSchema,
+    saltB64: Base64StringSchema,
+    kdf: EnrollmentKdfSchema,
+    nonceB64: Base64StringSchema
+  })
+  .strict()
+
+export const EnrollApprovedSchema = z
+  .object({
+    type: z.literal('enroll-approved'),
+    v: z.literal(1),
+    reqId: OpaqueIdSchema,
+    relayDeviceId: OpaqueIdSchema
+  })
+  .strict()
+
 export type HostHello = z.infer<typeof HostHelloSchema>
 export type HostChallenge = z.infer<typeof HostChallengeSchema>
 export type HostChallengeAck = z.infer<typeof HostChallengeAckSchema>
@@ -220,3 +290,8 @@ export type DeviceRevoke = z.infer<typeof DeviceRevokeSchema>
 export type AuthRefresh = z.infer<typeof AuthRefreshSchema>
 export type Drain = z.infer<typeof DrainSchema>
 export type Heartbeat = z.infer<typeof HeartbeatSchema>
+export type HostInfo = z.infer<typeof HostInfoSchema>
+export type EnrollBegin = z.infer<typeof EnrollBeginSchema>
+export type EnrollComplete = z.infer<typeof EnrollCompleteSchema>
+export type EnrollChallenge = z.infer<typeof EnrollChallengeSchema>
+export type EnrollApproved = z.infer<typeof EnrollApprovedSchema>

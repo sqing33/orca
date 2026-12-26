@@ -2,7 +2,7 @@ import {
   encodePairingOffer,
   parsePairingCode
 } from '../../../../../shared/remote-runtime/pairing/pairing'
-import { runtimeRelayPairingTestSwitchOn } from '../../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { runtimeRelayPairingEnabled } from '../../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RelayDeviceBinding } from '../../../mobile-cloud-relay/pairing/relay-revoke-outbox'
 import {
   pairingUnavailable,
@@ -11,8 +11,9 @@ import {
 } from '../runtime-rpc-pairing-types'
 
 /**
- * Test-only, dev builds (runtime-relay-endpoint.ts): adds a Relay invite to a paired-desktop offer,
- * as a phone offer carries one, and binds the device to it. Off, the offer is returned as is.
+ * Adds a Relay invite to a paired-desktop offer when runtime Relay pairing is enabled
+ * (self-hosted relay or dev test switch), as a phone offer carries one, and binds the device to it.
+ * Off, the offer is returned as is.
  */
 export async function withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(
   offer: T,
@@ -22,7 +23,7 @@ export async function withTestRelayInvite<T extends { pairingUrl: string; device
     retain: (deviceId: string, binding: RelayDeviceBinding) => void
   }
 ): Promise<T | PairingOfferUnavailable> {
-  if (!runtimeRelayPairingTestSwitchOn()) {
+  if (!runtimeRelayPairingEnabled()) {
     return offer
   }
   const provider = await host.provider()

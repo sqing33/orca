@@ -1,6 +1,10 @@
 import type { RelayControlOriginOptions } from './relay-control-origin-options'
-import { CloudRelayTransport } from '../../rpc/transports/relay-transport'
+import type { CloudRelayTransport } from '../../rpc/transports/relay-transport'
 import { RelayControlClient } from '../control-channel/relay-control-client'
+import {
+  countOriginPendingRequests,
+  relayEnrollmentCallbacks
+} from './relay-control-origin-enrollment'
 import type {
   RelayConnectionOpenMessage,
   RelayHostHelloAckMessage
@@ -21,6 +25,7 @@ import {
   openRacedControl,
   type ControlRaceLeg
 } from './relay-control-race'
+import { createRelayControlOriginTransport } from './relay-control-origin-transport'
 
 export class RelayControlOrigin {
   assignment: RelayAssignment
@@ -63,25 +68,15 @@ export class RelayControlOrigin {
     this.attachHealth = new RelayDataAttachHealth(options.assignment.cellUrl, () =>
       options.onDataPathUnhealthy(this)
     )
-    this.transport = new CloudRelayTransport({
-      cellUrl: options.assignment.cellUrl,
-      relayHostId: options.relayHostId,
-      generation: 0,
-      createSocket: options.createDataSocket,
-      prepareEarlyE2EE: (transport, metadata, e2eeHelloJson) =>
-        options.mobileSocketWiring.prepareEarlyRelayE2EE(transport, metadata, e2eeHelloJson),
+    const { transport, detach } = createRelayControlOriginTransport({
+      options,
+      isClosed: () => this.closed,
       onConnectionClosed: (connectionId) => options.onConnectionReleased(connectionId, this),
-      onDataDialSettled: (connectionId, openedAfterMs, attached) => {
-        // Closing terminates sockets mid-dial; that is not evidence about the path.
-        if (!this.closed) {
-          this.attachHealth.note(connectionId, openedAfterMs, attached)
-        }
-      }
+      onDataDialSettled: (connectionId, openedAfterMs, attached) =>
+        this.attachHealth.note(connectionId, openedAfterMs, attached)
     })
-    this.detachMobileSocketTransport = options.mobileSocketWiring.attachTransport(
-      this.transport,
-      (ws) => this.transport.metadataFor(ws)
-    )
+    this.transport = transport
+    this.detachMobileSocketTransport = detach
   }
 
   get control(): RelayControlClient {
@@ -128,11 +123,7 @@ export class RelayControlOrigin {
   }
 
   get pendingRequestCount(): number {
-    let count = 0
-    for (const control of this.controls) {
-      count += control.pendingRequestCount
-    }
-    return count
+    return countOriginPendingRequests(this.controls)
   }
 
   // A fresh connect (first dial after an assign, director recovery onto a new origin) races the
@@ -222,6 +213,7 @@ export class RelayControlOrigin {
   ): Promise<OpenedControl> {
     // Only a primary-path control watches for a stall; the alternate is kept until rotation.
     const watchStall = dialUrl === this.cellUrl && this.alternateCellUrls.length > 0
+    const enrollment = relayEnrollmentCallbacks(this.options)
     const control: RelayControlClient = new RelayControlClient({
       cellUrl: dialUrl,
       // Read at dial time: a failover resume waits out jitter and earlier alternates first.
@@ -238,6 +230,7 @@ export class RelayControlOrigin {
           }
         : {}),
       onConnectionOpen: (message) => this.openConnection(control, message),
+      ...enrollment,
       onDrain: (message) => this.options.onDrain(this, message),
       onPendingChanged: () => this.options.onPendingChanged?.(this),
       onClose: (code) => {
@@ -314,6 +307,14 @@ export class RelayControlOrigin {
       this.transport.hasConnection(connId)
     )
     dials.forEach((message) => this.dialConnection(message))
+    try {
+      this.options.onControlActive?.(control, this.options.relayHostId)
+    } catch (error) {
+      console.warn(
+        '[relay] control-active hook failed:',
+        error instanceof Error ? error.message : ''
+      )
+    }
   }
 
   private openConnection(control: RelayControlClient, message: RelayConnectionOpenMessage): void {

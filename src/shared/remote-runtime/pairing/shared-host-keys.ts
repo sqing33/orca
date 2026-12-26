@@ -10,6 +10,44 @@ import { runtimeRelayEndpoint } from './runtime-relay-endpoint'
 
 const SHARED_HOST_TOKEN_PREFIX = 'shared-host:'
 
+/** Endpoint token prefix for hosts enrolled by password over a self-hosted relay. */
+export const ENROLLED_DEVICE_TOKEN_PREFIX = 'enrolled-device:'
+
+type EnrolledDeviceKeySigner = (deviceId: string, transcriptHashB64: string) => string | null
+
+let enrolledDeviceKeySigner: EnrolledDeviceKeySigner | null = null
+
+export function setEnrolledDeviceKeySigner(signer: EnrolledDeviceKeySigner | null): void {
+  enrolledDeviceKeySigner = signer
+}
+
+/** A host reached by its own enrolled device key: the key stays in main, the endpoint names only its id. */
+export function enrolledDeviceConnection(
+  endpoint: { endpoint: string; deviceToken: string; publicKeyB64: string },
+  pairedDeviceId: string | undefined
+): PairedRuntimeConnection | null {
+  if (!endpoint.deviceToken.startsWith(ENROLLED_DEVICE_TOKEN_PREFIX)) {
+    return null
+  }
+  const deviceId = endpoint.deviceToken.slice(ENROLLED_DEVICE_TOKEN_PREFIX.length)
+  return {
+    endpoint: endpoint.endpoint,
+    hostPublicKeyB64: endpoint.publicKeyB64,
+    credential: {
+      kind: 'device-key',
+      deviceId,
+      signProof: (transcriptHashB64) => {
+        const proof = enrolledDeviceKeySigner?.(deviceId, transcriptHashB64) ?? null
+        if (proof === null) {
+          throw new Error('Enrolled device key unavailable.')
+        }
+        return proof
+      }
+    },
+    ...(pairedDeviceId ? { pairedDeviceId } : {})
+  }
+}
+
 export type SharedHost = {
   /** The shared agent's name: what agents address its host by. */
   name: string

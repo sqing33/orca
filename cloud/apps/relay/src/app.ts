@@ -29,6 +29,9 @@ import type { RelayAppEnv, RelayAppOperations } from './routes/relay-app-operati
 import { registerRequestMiddleware } from './routes/request-middleware.js'
 import { registerResolveRoute } from './routes/resolve-route.js'
 import { registerRuntimeStatusRoute } from './routes/runtime-status-route.js'
+import { createSelfHostedAuth } from './self-hosted/token-signer.js'
+import { registerSelfHostedAuthRoutes } from './self-hosted/auth-routes.js'
+import { registerSelfHostedDirectoryRoutes } from './self-hosted/directory-routes.js'
 
 export function createRelayApp(
   config: RelayConfig,
@@ -69,6 +72,18 @@ export function createRelayApp(
     reserve: operations.cellReserve,
     demote: operations.cellDemote
   })
+  const selfHostedAuth = createSelfHostedAuth(config)
+  if (selfHostedAuth) {
+    registerSelfHostedAuthRoutes(app, config, selfHostedAuth)
+    if (operations.selfHostedDirectory && config.role !== 'cell') {
+      registerSelfHostedDirectoryRoutes(
+        app,
+        config,
+        operations.selfHostedDirectory,
+        operations.relayJwks
+      )
+    }
+  }
   registerReadinessRoutes(app, config, operations)
   registerRegionCatalogRoute(app, config, operations)
   registerAssignRoute(app, config, operations, verifyRelayToken, publicAssignmentLane)

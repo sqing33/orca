@@ -80,6 +80,16 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
           )
         }
       }
+      if (parsed.value.endpointKind === 'relay') {
+        return {
+          ok: false,
+          kind: 'host-unreachable',
+          message: translate(
+            'auto.web.webPreloadApi.relayPairingDesktopOnly',
+            'Relay servers can only be added from the Orca desktop app.'
+          )
+        }
+      }
       let client: WebRuntimeClient | null = null
       let runtimeStatus: RuntimeStatus
       try {
