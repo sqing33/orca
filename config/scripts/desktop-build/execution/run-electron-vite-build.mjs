@@ -15,6 +15,11 @@ import {
   isProductionElectronViteBuild,
   verifyProductionTestSeamsInTarget
 } from '../output-contracts/verify-production-test-seams.mjs'
+import {
+  electronViteBuildSignature,
+  isElectronViteBuildCurrent,
+  writeElectronViteBuildStamp
+} from './electron-vite-build-cache.mjs'
 
 const require = createRequire(import.meta.url)
 const electronVitePackageJson = require.resolve('electron-vite/package.json')
@@ -22,6 +27,21 @@ const electronViteCli = path.join(path.dirname(electronVitePackageJson), 'bin', 
 
 // Reserve OS memory on smaller hosts; release renderer builds have OOMed GitHub macOS runners.
 const nodeOptions = appendBuildOldSpaceOption(process.env.NODE_OPTIONS)
+const buildTarget = process.env.ORCA_ELECTRON_VITE_TARGET
+const buildTargetKey = buildTarget ?? 'all'
+const buildSignature = electronViteBuildSignature(
+  process.cwd(),
+  buildTargetKey,
+  process.argv.slice(2)
+)
+
+if (
+  process.env.ORCA_FORCE_BUILD !== '1' &&
+  isElectronViteBuildCurrent(process.cwd(), buildTargetKey, buildSignature)
+) {
+  console.log(`[electron-vite] ${buildTargetKey} output up to date, skipping build`)
+  process.exit(0)
+}
 
 const child = spawn(process.execPath, [electronViteCli, 'build', ...process.argv.slice(2)], {
   stdio: 'inherit',
@@ -42,7 +62,7 @@ child.on('exit', async (code, signal) => {
   }
 
   // Check boot graph only after renderer target completes; parallel main/preload targets must not read half-written renderer output.
-  const target = process.env.ORCA_ELECTRON_VITE_TARGET
+  const target = buildTarget
   const builtRenderer =
     (!target || target === 'renderer') && fs.existsSync(path.join(RENDERER_BUILD_DIR, 'index.html'))
   if (!target || target === 'preload') {
@@ -86,5 +106,14 @@ child.on('exit', async (code, signal) => {
       process.exit(1)
     }
   }
-  process.exit(builtRenderer ? verifyRendererBootGraph() : 0)
+  const bootExitCode = builtRenderer ? verifyRendererBootGraph() : 0
+  if (bootExitCode === 0) {
+    writeElectronViteBuildStamp(
+      process.cwd(),
+      buildTargetKey,
+      buildSignature,
+      buildTarget ? [buildTarget] : ['main', 'preload', 'renderer']
+    )
+  }
+  process.exit(bootExitCode)
 })
