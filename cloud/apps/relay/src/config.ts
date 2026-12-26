@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
 import { isRelayCellConnectionHardCap, RELAY_MAX_CELL_CONNECTION_UNOBSERVED_BOUND, relayCellAdmissionBounds, type RelayCellConnectionHardCap } from '@orca-cloud/relay-contract/admission-budgets'
 import { RELAY_DEFAULT_REGION, RelayRegionSchema, type RelayRegion } from '@orca-cloud/relay-contract/relay-regions'
@@ -14,6 +15,9 @@ export const RELAY_DATABASE_POOL_MAX = 10
 export const RELAY_DIRECTOR_DATABASE_POOL_MAX = 3
 export const RELAY_PUBLIC_RESOLVE_CONCURRENCY = 1
 export const RELAY_PUBLIC_RESOLVE_WAIT_MS = 5_000
+
+const SELF_HOSTED_RELAY_ACCESS_KEY_FILE = '/run/secrets/relay_access_key'
+const SELF_HOSTED_GROUP_ID = 'self-host'
 
 
 const RelayCellConnectionHardCapSchema = z.custom<RelayCellConnectionHardCap>(
@@ -44,23 +48,11 @@ const EnvSchema = z.object({
   ORCA_RELAY_AUTH_ISSUER: z.string().url().optional(),
   ORCA_RELAY_AUTH_AUDIENCE: z.literal('orca-relay').default('orca-relay'),
   ORCA_RELAY_JWKS_URL: z.string().url().optional(),
-  ORCA_RELAY_SELF_HOSTED_AUTH: z
-    .enum(['true', 'false', '1', '0'])
-    .default('false')
-    .transform((value) => value === 'true' || value === '1'),
-  ORCA_RELAY_SELF_HOSTED_GROUP_SECRET: z.preprocess(
-    (value) => (value === '' ? undefined : value),
-    z.string().min(32).optional()
-  ),
-  ORCA_RELAY_SELF_HOSTED_GROUP_SECRET_FILE: z.preprocess(
+  ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE: z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.string().min(1).optional()
   ),
-  ORCA_RELAY_SELF_HOSTED_GROUP_USER_ID: z.string().min(1).max(128).default('self-host'),
-  ORCA_RELAY_SELF_HOSTED_GROUP_PROFILE_ID: z.string().min(1).max(128).default('self-host'),
-  ORCA_RELAY_SELF_HOSTED_GROUP_ORG_ID: z.string().min(1).max(128).default('self-host'),
-  ORCA_RELAY_SELF_HOSTED_JWK_FILE: z.string().min(1).optional(),
-  ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: z.string().min(32),
+  ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: z.string().min(32).optional(),
   ORCA_RELAY_ROLE: z.enum(['combined', 'director', 'cell']).default('combined'),
   ORCA_RELAY_CELL_ID: z.string().min(1).max(128).default('combined'),
   ORCA_RELAY_REGION: RelayRegionSchema.default(RELAY_DEFAULT_REGION),
@@ -235,7 +227,7 @@ export type RelayCellConfig = Omit<z.infer<typeof RelayCellConfigSchema>, 'regio
 }
 
 export type SelfHostedRelayAuthConfig = {
-  groupSecret: string
+  relayAccessKey: string
   groupUserId: string
   groupProfileId: string
   groupOrgId: string
@@ -309,11 +301,10 @@ function canonicalOrigin(value: string, name: string): string {
   return value
 }
 
-function readSelfHostedGroupSecret(parsed: z.infer<typeof EnvSchema>): string | undefined {
-  if (parsed.ORCA_RELAY_SELF_HOSTED_GROUP_SECRET) {
-    return parsed.ORCA_RELAY_SELF_HOSTED_GROUP_SECRET
-  }
-  const file = parsed.ORCA_RELAY_SELF_HOSTED_GROUP_SECRET_FILE
+function readSelfHostedRelayAccessKey(parsed: z.infer<typeof EnvSchema>): string | undefined {
+  const file =
+    parsed.ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE ??
+    (existsSync(SELF_HOSTED_RELAY_ACCESS_KEY_FILE) ? SELF_HOSTED_RELAY_ACCESS_KEY_FILE : undefined)
   if (!file) {
     return undefined
   }
@@ -321,28 +312,30 @@ function readSelfHostedGroupSecret(parsed: z.infer<typeof EnvSchema>): string | 
   try {
     value = readFileSync(file, 'utf8').trim()
   } catch {
-    throw new Error('cannot read self-hosted relay group secret file')
+    throw new Error('cannot read self-hosted relay access key file')
   }
   if (value.length < 32) {
-    throw new Error('self-hosted relay group secret file must contain at least 32 characters')
+    throw new Error('self-hosted relay access key file must contain at least 32 characters')
   }
   return value
 }
 
+function deriveSelfHostedAssignmentSigningKey(relayAccessKey: string): Uint8Array {
+  return createHash('sha256')
+    .update('orca-relay:self-hosted:assignment-signing-key\0')
+    .update(relayAccessKey)
+    .digest()
+}
+
 export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConfig {
   const parsed = EnvSchema.parse(env)
-  const selfHosted = parsed.ORCA_RELAY_SELF_HOSTED_AUTH
   if (!parsed.ORCA_RELAY_PUBLIC_URL) throw new Error('ORCA_RELAY_PUBLIC_URL is required')
   const publicUrl = canonicalOrigin(parsed.ORCA_RELAY_PUBLIC_URL, 'ORCA_RELAY_PUBLIC_URL')
-  const selfHostedGroupSecret = selfHosted ? readSelfHostedGroupSecret(parsed) : undefined
+  const selfHostedRelayAccessKey = readSelfHostedRelayAccessKey(parsed)
+  const selfHosted = selfHostedRelayAccessKey !== undefined
   if (selfHosted) {
     if (parsed.ORCA_RELAY_ROLE !== 'combined') {
       throw new Error('self-hosted relay auth requires ORCA_RELAY_ROLE=combined')
-    }
-    if (!selfHostedGroupSecret) {
-      throw new Error(
-        'self-hosted relay auth requires ORCA_RELAY_SELF_HOSTED_GROUP_SECRET or ORCA_RELAY_SELF_HOSTED_GROUP_SECRET_FILE'
-      )
     }
   } else {
     if (!parsed.ORCA_RELAY_CELL_URL) throw new Error('ORCA_RELAY_CELL_URL is required')
@@ -352,7 +345,13 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     if (!parsed.ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT) {
       throw new Error('ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT is required')
     }
+    if (!parsed.ORCA_RELAY_ASSIGNMENT_SIGNING_KEY) {
+      throw new Error('ORCA_RELAY_ASSIGNMENT_SIGNING_KEY is required')
+    }
   }
+  const assignmentSigningKey = parsed.ORCA_RELAY_ASSIGNMENT_SIGNING_KEY
+    ? new TextEncoder().encode(parsed.ORCA_RELAY_ASSIGNMENT_SIGNING_KEY)
+    : deriveSelfHostedAssignmentSigningKey(selfHostedRelayAccessKey!)
   const cellUrl = parsed.ORCA_RELAY_CELL_URL
     ? canonicalOrigin(parsed.ORCA_RELAY_CELL_URL, 'ORCA_RELAY_CELL_URL')
     : publicUrl
@@ -457,7 +456,7 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     authIssuer,
     authAudience: parsed.ORCA_RELAY_AUTH_AUDIENCE,
     jwksUrl,
-    assignmentSigningKey: new TextEncoder().encode(parsed.ORCA_RELAY_ASSIGNMENT_SIGNING_KEY),
+    assignmentSigningKey,
     role: parsed.ORCA_RELAY_ROLE,
     cellId: ownCell.id,
     region: ownCell.region,
@@ -512,13 +511,11 @@ export function loadRelayConfig(env: NodeJS.ProcessEnv = process.env): RelayConf
     ...(selfHosted
       ? {
           selfHostedAuth: {
-            groupSecret: selfHostedGroupSecret!,
-            groupUserId: parsed.ORCA_RELAY_SELF_HOSTED_GROUP_USER_ID,
-            groupProfileId: parsed.ORCA_RELAY_SELF_HOSTED_GROUP_PROFILE_ID,
-            groupOrgId: parsed.ORCA_RELAY_SELF_HOSTED_GROUP_ORG_ID,
-            jwkFile:
-              parsed.ORCA_RELAY_SELF_HOSTED_JWK_FILE ??
-              `${parsed.ORCA_RELAY_DATA_DIR}/relay-auth/jwk.json`
+            relayAccessKey: selfHostedRelayAccessKey!,
+            groupUserId: SELF_HOSTED_GROUP_ID,
+            groupProfileId: SELF_HOSTED_GROUP_ID,
+            groupOrgId: SELF_HOSTED_GROUP_ID,
+            jwkFile: `${parsed.ORCA_RELAY_DATA_DIR}/relay-auth/jwk.json`
           }
         }
       : {})

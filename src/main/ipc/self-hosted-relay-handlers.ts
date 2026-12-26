@@ -1,9 +1,15 @@
 import { hostname } from 'node:os'
 import { ipcMain } from 'electron'
 import {
-  readSelfHostedRelayEnv,
-  selfHostedRelayEnabled
+  getActiveSelfHostedRelayConfig,
+  normalizeSelfHostedRelayConfigInput,
+  type SelfHostedRelayConfigInput
 } from '../../shared/remote-runtime/relay/self-hosted-relay'
+import {
+  clearSelfHostedRelayConfig,
+  initSelfHostedRelayConfigStore,
+  saveSelfHostedRelayConfig
+} from '../runtime/mobile-cloud-relay/self-hosted-relay-config-store'
 import type { HostDirectoryResponse } from '../../shared/remote-runtime/relay/self-hosted-directory-contract'
 import {
   redactRuntimeEnvironment,
@@ -45,6 +51,10 @@ export type SelfHostedRelayEnrollResult =
     }
   | { ok: false; code: SelfHostedEnrollmentErrorCode | 'invalid_request'; message: string }
 
+export type SelfHostedRelayConfigSaveResult =
+  | { ok: true; status: SelfHostedRelayStatus }
+  | { ok: false; reason: 'invalid_url' | 'missing_access_key' }
+
 function hostEnrollmentService(userDataPath: string): HostEnrollmentService {
   registerEnrolledDeviceKeySigner(userDataPath)
   return getHostEnrollmentService(userDataPath)
@@ -72,8 +82,20 @@ function enrollmentMessage(code: string): string {
 }
 
 export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): void {
+  initSelfHostedRelayConfigStore(getUserDataPath())
+  const currentStatus = (): SelfHostedRelayStatus => {
+    const config = getActiveSelfHostedRelayConfig()
+    const service = hostEnrollmentService(getUserDataPath())
+    return {
+      selfHosted: config !== null,
+      url: config?.url ?? null,
+      hostEnrollment: service.getStatus()
+    }
+  }
   for (const channel of [
     'selfHostedRelay:getStatus',
+    'selfHostedRelay:setConfig',
+    'selfHostedRelay:clearConfig',
     'selfHostedRelay:setHostPassword',
     'selfHostedRelay:generateHostKey',
     'selfHostedRelay:setHostEnrollmentEnabled',
@@ -84,14 +106,29 @@ export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): 
     ipcMain.removeHandler(channel)
   }
 
-  ipcMain.handle('selfHostedRelay:getStatus', (): SelfHostedRelayStatus => {
-    const config = readSelfHostedRelayEnv()
-    const service = hostEnrollmentService(getUserDataPath())
-    return {
-      selfHosted: selfHostedRelayEnabled(),
-      url: config?.url ?? null,
-      hostEnrollment: service.getStatus()
+  ipcMain.handle('selfHostedRelay:getStatus', (): SelfHostedRelayStatus => currentStatus())
+
+  ipcMain.handle(
+    'selfHostedRelay:setConfig',
+    (_event, args: Partial<SelfHostedRelayConfigInput>): SelfHostedRelayConfigSaveResult => {
+      const normalized = normalizeSelfHostedRelayConfigInput({
+        url: typeof args?.url === 'string' ? args.url : '',
+        relayAccessKey: typeof args?.relayAccessKey === 'string' ? args.relayAccessKey : '',
+        groupUserId: typeof args?.groupUserId === 'string' ? args.groupUserId : undefined,
+        groupProfileId: typeof args?.groupProfileId === 'string' ? args.groupProfileId : undefined,
+        groupOrgId: typeof args?.groupOrgId === 'string' ? args.groupOrgId : undefined
+      })
+      if (!normalized.ok) {
+        return { ok: false, reason: normalized.reason }
+      }
+      saveSelfHostedRelayConfig(getUserDataPath(), normalized.config)
+      return { ok: true, status: currentStatus() }
     }
+  )
+
+  ipcMain.handle('selfHostedRelay:clearConfig', (): SelfHostedRelayStatus => {
+    clearSelfHostedRelayConfig(getUserDataPath())
+    return currentStatus()
   })
 
   ipcMain.handle('selfHostedRelay:setHostPassword', async (_event, args: { password: string }) => {
@@ -118,7 +155,7 @@ export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): 
   })
 
   ipcMain.handle('selfHostedRelay:listHosts', async (): Promise<SelfHostedRelayListHostsResult> => {
-    const config = readSelfHostedRelayEnv()
+    const config = getActiveSelfHostedRelayConfig()
     if (!config) {
       return { available: false }
     }
@@ -146,7 +183,7 @@ export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): 
         clientName?: string
       }
     ): Promise<SelfHostedRelayEnrollResult> => {
-      const config = readSelfHostedRelayEnv()
+      const config = getActiveSelfHostedRelayConfig()
       if (!config) {
         return {
           ok: false,

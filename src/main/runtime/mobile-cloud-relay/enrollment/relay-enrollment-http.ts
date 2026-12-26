@@ -103,7 +103,7 @@ export async function directoryToken(config: SelfHostedRelayConfig): Promise<str
   if (
     cached &&
     cached.url === config.url &&
-    cached.secret === config.groupSecret &&
+    cached.secret === config.relayAccessKey &&
     cached.expiresAt > now + 30_000
   ) {
     return cached.token
@@ -111,7 +111,7 @@ export async function directoryToken(config: SelfHostedRelayConfig): Promise<str
   const response = await postJson(
     `${config.url}/v1/desktop/auth/directory-token`,
     {},
-    config.groupSecret
+    config.relayAccessKey
   )
   if (!response.ok) {
     const code = await readErrorCode(response)
@@ -126,7 +126,7 @@ export async function directoryToken(config: SelfHostedRelayConfig): Promise<str
   }
   directoryTokenCache = {
     url: config.url,
-    secret: config.groupSecret,
+    secret: config.relayAccessKey,
     token: parsed.data.directoryToken,
     expiresAt: parsed.data.expiresAt
   }

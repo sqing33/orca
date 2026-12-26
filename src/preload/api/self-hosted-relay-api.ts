@@ -33,8 +33,20 @@ export type SelfHostedRelayEnrollHostResult =
     }
   | { ok: false; code: string; message: string }
 
+export type SelfHostedRelayConfigSaveResult =
+  | { ok: true; status: SelfHostedRelayStatus }
+  | { ok: false; reason: 'invalid_url' | 'missing_access_key' }
+
 export type SelfHostedRelayApi = {
   getStatus: () => Promise<SelfHostedRelayStatus>
+  setConfig: (args: {
+    url: string
+    relayAccessKey: string
+    groupUserId?: string
+    groupProfileId?: string
+    groupOrgId?: string
+  }) => Promise<SelfHostedRelayConfigSaveResult>
+  clearConfig: () => Promise<SelfHostedRelayStatus>
   setHostPassword: (args: {
     password: string
   }) => Promise<

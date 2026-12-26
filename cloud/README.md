@@ -96,8 +96,15 @@ ORCA_RELAY_TEST_POSTGRES_URL=postgres://postgres@127.0.0.1:55440/orca_relay_test
 docker rm -f orca-relay-pg
 ```
 
-Configuration is validated in `apps/relay/src/config.ts`. The default
-`combined` relay role requires these environment variables before it can start:
+Configuration is validated in `apps/relay/src/config.ts`.
+
+For a self-hosted relay, set `ORCA_RELAY_PUBLIC_URL` and provide a relay access key
+(32+ characters) at `/run/secrets/relay_access_key` or through
+`ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE`. The relay access key turns on
+self-hosted auth; `ORCA_RELAY_ASSIGNMENT_SIGNING_KEY` defaults to a value
+derived from it.
+
+The official `combined` relay role requires these environment variables before it can start:
 
 - `ORCA_RELAY_PUBLIC_URL` and `ORCA_RELAY_CELL_URL`: relay origins. Loopback
   origins can use HTTP for local development.

@@ -36756,6 +36756,24 @@
     "connectDialogTitle": "Connect to {{name}}",
     "connectDialogDescription": "Enter the enrollment password or generated key from that computer.",
     "cancel": "Cancel",
-    "connecting": "Connecting…"
+    "connecting": "Connecting…",
+    "modeTitle": "Relay connection",
+    "modeDescription": "Uses the official Orca service by default. Choose Self-hosted relay to use your own relay server.",
+    "modeOfficialLabel": "Official Orca (default)",
+    "modeOfficialDescription": "Sign in with an Orca account and use the official Orca Relay.",
+    "modeSelfHostedLabel": "Self-hosted relay",
+    "modeSelfHostedDescription": "Connect through your own relay server.",
+    "currentRelayUrl": "Current relay: {{url}}",
+    "relayUrlLabel": "Relay URL",
+    "relayUrlPlaceholder": "https://relay.example.internal",
+    "relayAccessKeyLabel": "Relay access key",
+    "savingConfig": "Saving…",
+    "saveConfig": "Save",
+    "switchedToOfficial": "Now using the official Orca service.",
+    "switchModeFailed": "Could not change the relay connection.",
+    "invalidRelayUrl": "Enter an HTTPS relay URL such as https://relay.example.internal.",
+    "missingRelayAccessKey": "Enter the Relay access key.",
+    "configSavedRestart": "Saved. Restart Orca to use the self-hosted relay.",
+    "configSaveFailed": "Could not save the self-hosted relay settings."
   }
 }

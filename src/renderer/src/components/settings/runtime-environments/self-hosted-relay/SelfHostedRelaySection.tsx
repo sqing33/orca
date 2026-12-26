@@ -7,6 +7,8 @@ import { validateEnrollmentPassword } from '../../../../../../shared/remote-runt
 import type { HostDirectoryEntry } from '../../../../../../shared/remote-runtime/relay/self-hosted-directory-contract'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { SelfHostedRelayHostEnrollmentStatus } from '../../../../../../preload/api/self-hosted-relay-api'
+import { SelfHostedRelayConfigCard } from './SelfHostedRelayConfigCard'
+import type { SelfHostedRelaySelection } from './SelfHostedRelayConfigCard'
 import { SelfHostedRelayHostEnrollmentCard } from './SelfHostedRelayHostEnrollmentCard'
 import { SelfHostedRelayHostsPanel } from './SelfHostedRelayHostsPanel'
 
@@ -51,6 +53,11 @@ export function SelfHostedRelaySection({
   const [enrollPassword, setEnrollPassword] = useState('')
   const [enrolling, setEnrolling] = useState(false)
   const [enrollError, setEnrollError] = useState<string | null>(null)
+  const [selection, setSelection] = useState<SelfHostedRelaySelection>('official')
+  const [configUrl, setConfigUrl] = useState('')
+  const [configAccessKey, setConfigAccessKey] = useState('')
+  const [savingConfig, setSavingConfig] = useState(false)
+  const [configError, setConfigError] = useState<string | null>(null)
 
   const refreshStatus = useCallback(async (): Promise<void> => {
     if (!api) {
@@ -64,6 +71,8 @@ export function SelfHostedRelaySection({
       setSelfHosted(status.selfHosted)
       setRelayUrl(status.url)
       setHostStatus(status.hostEnrollment)
+      setSelection(status.selfHosted ? 'self-hosted' : 'official')
+      setConfigUrl(status.url ?? '')
     } catch {
       /* Settings remains usable without the optional self-hosted relay bridge. */
     }
@@ -115,8 +124,78 @@ export function SelfHostedRelaySection({
     void refreshHosts()
   }, [api, selfHosted, refreshHosts])
 
-  if (!api || !selfHosted) {
+  if (!api) {
     return null
+  }
+
+  const changeSelection = async (next: SelfHostedRelaySelection): Promise<void> => {
+    setConfigError(null)
+    if (next === selection) {
+      return
+    }
+    if (next === 'self-hosted') {
+      setSelection('self-hosted')
+      return
+    }
+    if (!selfHosted) {
+      setSelection('official')
+      return
+    }
+    try {
+      const status = await api.clearConfig()
+      if (!localMountedRef.current) {
+        return
+      }
+      setSelfHosted(status.selfHosted)
+      setRelayUrl(status.url)
+      setHostStatus(status.hostEnrollment)
+      setSelection('official')
+      setConfigAccessKey('')
+      toast.success(t('selfHostedRelay.switchedToOfficial', 'Now using the official Orca service.'))
+    } catch (error) {
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('selfHostedRelay.switchModeFailed', 'Could not change the relay connection.')
+      )
+    }
+  }
+
+  const saveConfig = async (): Promise<void> => {
+    setSavingConfig(true)
+    setConfigError(null)
+    try {
+      const result = await api.setConfig({ url: configUrl, relayAccessKey: configAccessKey })
+      if (!result.ok) {
+        setConfigError(
+          result.reason === 'invalid_url'
+            ? t(
+                'selfHostedRelay.invalidRelayUrl',
+                'Enter an HTTPS relay URL such as https://relay.example.internal.'
+              )
+            : t('selfHostedRelay.missingRelayAccessKey', 'Enter the Relay access key.')
+        )
+      } else if (localMountedRef.current) {
+        setSelfHosted(result.status.selfHosted)
+        setRelayUrl(result.status.url)
+        setHostStatus(result.status.hostEnrollment)
+        setSelection(result.status.selfHosted ? 'self-hosted' : 'official')
+        setConfigAccessKey('')
+        toast.success(
+          t(
+            'selfHostedRelay.configSavedRestart',
+            'Saved. Restart Orca to use the self-hosted relay.'
+          )
+        )
+      }
+    } catch (error) {
+      toast.error(
+        readIpcErrorDetail(error) ??
+          t('selfHostedRelay.configSaveFailed', 'Could not save the self-hosted relay settings.')
+      )
+    }
+    if (localMountedRef.current) {
+      setSavingConfig(false)
+    }
   }
 
   const applyHostStatus = (status: SelfHostedRelayHostEnrollmentStatus): void => {
@@ -282,44 +361,61 @@ export function SelfHostedRelaySection({
         {relayUrl ? <p className="truncate text-xs text-muted-foreground">{relayUrl}</p> : null}
       </div>
 
-      <SelfHostedRelayHostEnrollmentCard
-        enabled={enabled}
-        hasPassword={hasPassword}
-        busy={busy}
-        password={password}
-        generatedKey={generatedKey}
-        onPasswordChange={(value) => {
-          setPassword(value)
-          setGeneratedKey(null)
-        }}
-        onSavePassword={() => void savePassword()}
-        onGenerateKey={() => void generateKey()}
-        onClearPassword={() => void clearPassword()}
-        onEnabledChange={(next) => void setEnabled(next)}
+      <SelfHostedRelayConfigCard
+        selection={selection}
+        url={configUrl}
+        relayAccessKey={configAccessKey}
+        savedUrl={selfHosted ? relayUrl : null}
+        saving={savingConfig}
+        error={configError}
+        onSelectionChange={(next) => void changeSelection(next)}
+        onUrlChange={setConfigUrl}
+        onRelayAccessKeyChange={setConfigAccessKey}
+        onSave={() => void saveConfig()}
       />
 
-      <SelfHostedRelayHostsPanel
-        hosts={hosts}
-        loadingHosts={loadingHosts}
-        enrollTarget={enrollTarget}
-        enrollPassword={enrollPassword}
-        enrolling={enrolling}
-        enrollError={enrollError}
-        onRefresh={() => void refreshHosts()}
-        onConnectClick={(host) => {
-          setEnrollError(null)
-          setEnrollPassword('')
-          setEnrollTarget(host)
-        }}
-        onEnrollPasswordChange={setEnrollPassword}
-        onCloseDialog={() => {
-          if (!enrolling) {
-            resetEnrollDialog()
-          }
-        }}
-        onCancelDialog={resetEnrollDialog}
-        onSubmitEnroll={() => void submitEnroll()}
-      />
+      {selfHosted ? (
+        <>
+          <SelfHostedRelayHostEnrollmentCard
+            enabled={enabled}
+            hasPassword={hasPassword}
+            busy={busy}
+            password={password}
+            generatedKey={generatedKey}
+            onPasswordChange={(value) => {
+              setPassword(value)
+              setGeneratedKey(null)
+            }}
+            onSavePassword={() => void savePassword()}
+            onGenerateKey={() => void generateKey()}
+            onClearPassword={() => void clearPassword()}
+            onEnabledChange={(next) => void setEnabled(next)}
+          />
+
+          <SelfHostedRelayHostsPanel
+            hosts={hosts}
+            loadingHosts={loadingHosts}
+            enrollTarget={enrollTarget}
+            enrollPassword={enrollPassword}
+            enrolling={enrolling}
+            enrollError={enrollError}
+            onRefresh={() => void refreshHosts()}
+            onConnectClick={(host) => {
+              setEnrollError(null)
+              setEnrollPassword('')
+              setEnrollTarget(host)
+            }}
+            onEnrollPasswordChange={setEnrollPassword}
+            onCloseDialog={() => {
+              if (!enrolling) {
+                resetEnrollDialog()
+              }
+            }}
+            onCancelDialog={resetEnrollDialog}
+            onSubmitEnroll={() => void submitEnroll()}
+          />
+        </>
+      ) : null}
     </div>
   )
 }

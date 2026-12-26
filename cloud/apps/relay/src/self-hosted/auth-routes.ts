@@ -47,13 +47,13 @@ function requestSource(context: Context): string {
   return first && first.length > 0 ? first : 'unknown'
 }
 
-function requireGroupSecret(context: Context, auth: SelfHostedAuth): Response | null {
+function requireRelayAccessKey(context: Context, auth: SelfHostedAuth): Response | null {
   if (!allowRequest(`token:${requestSource(context)}`)) {
     context.header('Retry-After', '5')
     return context.json({ error: 'rate_limited' }, 429)
   }
   const bearer = readBearer(context.req.header('authorization'))
-  if (!bearer || !constantTimeEqualSecret(bearer, auth.config.groupSecret)) {
+  if (!bearer || !constantTimeEqualSecret(bearer, auth.config.relayAccessKey)) {
     return context.json({ error: 'invalid_token' }, 401)
   }
   return null
@@ -67,7 +67,7 @@ export function registerSelfHostedAuthRoutes<E extends Env>(
   app.get('/jwks.json', (context) => context.json({ keys: [auth.publicJwk] }))
 
   app.post('/v1/desktop/auth/relay-token', async (context) => {
-    const rejected = requireGroupSecret(context, auth)
+    const rejected = requireRelayAccessKey(context, auth)
     if (rejected) return rejected
     const body = RelayTokenRequestSchema.safeParse(await context.req.json().catch(() => null))
     if (!body.success) return context.json({ error: 'invalid_request' }, 400)
@@ -80,14 +80,14 @@ export function registerSelfHostedAuthRoutes<E extends Env>(
   })
 
   app.post('/v1/desktop/auth/directory-token', async (context) => {
-    const rejected = requireGroupSecret(context, auth)
+    const rejected = requireRelayAccessKey(context, auth)
     if (rejected) return rejected
     const result = await auth.signDirectoryToken()
     return context.json(DirectoryTokenResponseSchema.parse(result))
   })
 
   app.post('/v1/desktop/auth/capabilities', async (context) => {
-    const rejected = requireGroupSecret(context, auth)
+    const rejected = requireRelayAccessKey(context, auth)
     if (rejected) return rejected
     return context.json({
       flags: { 'relay.use': true },

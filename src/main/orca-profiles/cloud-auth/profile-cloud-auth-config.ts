@@ -5,7 +5,7 @@ import {
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { isDeviceManaged } from '../managed-policy/managed-policy-state'
-import { readSelfHostedRelayEnv } from '../../../shared/remote-runtime/relay/self-hosted-relay'
+import { getActiveSelfHostedRelayConfig } from '../../../shared/remote-runtime/relay/self-hosted-relay'
 
 export type OrcaCloudAuthConfig = {
   apiBaseUrl: string
@@ -45,7 +45,7 @@ export function getOrcaCloudAuthConfig(
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
   const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
-  const selfHosted = readSelfHostedRelayEnv(effectiveEnv)
+  const selfHosted = getActiveSelfHostedRelayConfig()
   if (selfHosted) {
     const url = selfHosted.url
     return {

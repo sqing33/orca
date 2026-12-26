@@ -2,13 +2,13 @@ import type { OrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/prof
 import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
 import { readFreshOrcaCloudSession } from '../../../orca-profiles/cloud-session/profile-cloud-session-refresh'
 import type { RelayAuthContext } from './relay-auth-identity'
-import { readSelfHostedRelayEnv } from '../../../../shared/remote-runtime/relay/self-hosted-relay'
+import { getActiveSelfHostedRelayConfig } from '../../../../shared/remote-runtime/relay/self-hosted-relay'
 
 export async function readRelayAuthContext(
   authConfig: OrcaCloudAuthConfig,
   userDataPath: string
 ): Promise<RelayAuthContext | null> {
-  const selfHosted = readSelfHostedRelayEnv()
+  const selfHosted = getActiveSelfHostedRelayConfig()
   if (selfHosted) {
     return {
       identity: {
@@ -16,7 +16,7 @@ export async function readRelayAuthContext(
         profileId: selfHosted.groupProfileId,
         organizationId: selfHosted.groupOrgId
       },
-      accessToken: selfHosted.groupSecret,
+      accessToken: selfHosted.relayAccessKey,
       relayEntitled: true
     }
   }

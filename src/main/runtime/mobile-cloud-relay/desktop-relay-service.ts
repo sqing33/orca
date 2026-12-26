@@ -59,7 +59,9 @@ export class DesktopRelayService {
   private readonly demandLedger: RelayDemandLedger
   private readonly enrollmentHost = new RelayEnrollmentHost()
   private readonly enrollmentService: ReturnType<typeof getHostEnrollmentService>
-  private readonly selfHosted = selfHostedRelayEnabled()
+  private get selfHosted(): boolean {
+    return selfHostedRelayEnabled()
+  }
   private readonly hostDisplayName: string
   private readonly appVersion: string
   private readonly stopListeningHostInfo: () => void

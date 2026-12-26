@@ -1,16 +1,26 @@
 export type SelfHostedRelayConfig = {
   url: string
-  groupSecret: string
+  relayAccessKey: string
   groupUserId: string
   groupProfileId: string
   groupOrgId: string
 }
 
+export type SelfHostedRelayConfigInput = {
+  url: string
+  relayAccessKey: string
+  groupUserId?: string
+  groupProfileId?: string
+  groupOrgId?: string
+}
+
+export type SelfHostedRelayConfigInputError = 'invalid_url' | 'missing_access_key'
+
 function isLoopbackHostname(hostname: string): boolean {
   return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]'
 }
 
-function isCanonicalOrigin(value: string): boolean {
+export function isCanonicalSelfHostedRelayOrigin(value: string): boolean {
   try {
     const parsed = new URL(value)
     const loopback = isLoopbackHostname(parsed.hostname)
@@ -26,36 +36,47 @@ function isCanonicalOrigin(value: string): boolean {
   }
 }
 
-type SelfHostedRelayEnv = Readonly<Record<string, string | undefined>>
-
-export function selfHostedRelayEnabled(env: SelfHostedRelayEnv = processEnv()): boolean {
-  return env?.ORCA_SELF_HOSTED_RELAY?.trim() === '1'
+function configField(value: string | undefined, fallback: string): string {
+  const trimmed = value?.trim()
+  return trimmed && trimmed.length > 0 ? trimmed : fallback
 }
 
-export function readSelfHostedRelayEnv(
-  env: SelfHostedRelayEnv = processEnv()
-): SelfHostedRelayConfig | null {
-  if (!env || env.ORCA_SELF_HOSTED_RELAY?.trim() !== '1') {
-    return null
+export function normalizeSelfHostedRelayConfigInput(
+  input: SelfHostedRelayConfigInput
+):
+  | { ok: true; config: SelfHostedRelayConfig }
+  | { ok: false; reason: SelfHostedRelayConfigInputError } {
+  const url = input.url?.trim() ?? ''
+  const relayAccessKey = input.relayAccessKey?.trim() ?? ''
+  if (!url || !isCanonicalSelfHostedRelayOrigin(url)) {
+    return { ok: false, reason: 'invalid_url' }
   }
-  const url = env.ORCA_SELF_HOSTED_RELAY_URL?.trim() ?? ''
-  const groupSecret = env.ORCA_SELF_HOSTED_RELAY_GROUP_SECRET?.trim() ?? ''
-  if (!url || !groupSecret || !isCanonicalOrigin(url)) {
-    return null
-  }
-  const field = (name: string, fallback: string): string => {
-    const value = env[name]?.trim()
-    return value && value.length > 0 ? value : fallback
+  if (!relayAccessKey) {
+    return { ok: false, reason: 'missing_access_key' }
   }
   return {
-    url,
-    groupSecret,
-    groupUserId: field('ORCA_SELF_HOSTED_RELAY_GROUP_USER_ID', 'self-host'),
-    groupProfileId: field('ORCA_SELF_HOSTED_RELAY_GROUP_PROFILE_ID', 'self-host'),
-    groupOrgId: field('ORCA_SELF_HOSTED_RELAY_GROUP_ORG_ID', 'self-host')
+    ok: true,
+    config: {
+      url,
+      relayAccessKey,
+      groupUserId: configField(input.groupUserId, 'self-host'),
+      groupProfileId: configField(input.groupProfileId, 'self-host'),
+      groupOrgId: configField(input.groupOrgId, 'self-host')
+    }
   }
 }
 
-function processEnv(): SelfHostedRelayEnv {
-  return typeof process === 'undefined' ? {} : process.env
+// The selected relay lives in the main process (persisted settings), not in the environment.
+let activeSelfHostedRelayConfig: SelfHostedRelayConfig | null = null
+
+export function setActiveSelfHostedRelayConfig(config: SelfHostedRelayConfig | null): void {
+  activeSelfHostedRelayConfig = config
+}
+
+export function getActiveSelfHostedRelayConfig(): SelfHostedRelayConfig | null {
+  return activeSelfHostedRelayConfig
+}
+
+export function selfHostedRelayEnabled(): boolean {
+  return activeSelfHostedRelayConfig !== null
 }

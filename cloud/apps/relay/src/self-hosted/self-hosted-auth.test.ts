@@ -16,18 +16,16 @@ import { HostDirectoryStore } from '../directory/host-directory-store.js'
 import { RelayEnrollmentError, hostIdFromPublicKey } from './contracts.js'
 import { registerSelfHostedDirectoryRoutes } from './directory-routes.js'
 
-const SECRET = 'group-secret-0123456789abcdef0123456789abcdef'
+const SECRET = 'relay-access-key-0123456789abcdef0123456789abcdef'
 const PUBLIC_ORIGIN = 'https://relay.example.test'
 
-function selfHostedConfig(jwkFile: string): RelayConfig {
+function selfHostedConfig(workDir: string): RelayConfig {
+  const secretFile = join(workDir, 'relay-access-key')
+  writeFileSync(secretFile, SECRET)
   return loadRelayConfig({
     ORCA_RELAY_PUBLIC_URL: PUBLIC_ORIGIN,
-    ORCA_RELAY_CELL_URL: PUBLIC_ORIGIN,
-    ORCA_RELAY_SELF_HOSTED_AUTH: 'true',
-    ORCA_RELAY_SELF_HOSTED_GROUP_SECRET: SECRET,
-    ORCA_RELAY_SELF_HOSTED_JWK_FILE: jwkFile,
-    ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'test-assignment-key-with-at-least-32-bytes',
-    ORCA_RELAY_DATA_DIR: join(jwkFile, '..')
+    ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE: secretFile,
+    ORCA_RELAY_DATA_DIR: workDir
   })
 }
 
@@ -66,7 +64,7 @@ describe('self-hosted relay auth', () => {
   it('defaults to port 27183 and persists its signing key across restarts', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const config = selfHostedConfig(join(dir, 'auth', 'jwk.json'))
+    const config = selfHostedConfig(dir)
     expect(config.port).toBe(27183)
     const first = makeApp(config)
     const jwk1 = (await (await first.app.request('/jwks.json')).json()) as { keys: Record<string, unknown>[] }
@@ -76,27 +74,26 @@ describe('self-hosted relay auth', () => {
     expect(jwk1.keys[0]).toMatchObject({ alg: 'ES256', use: 'sig' })
   })
 
-  it('loads the group secret from a file and accepts a loopback origin', () => {
+  it('loads the relay access key from a file and accepts a loopback origin', () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const secretFile = join(dir, 'group-secret')
+    const secretFile = join(dir, 'relay-access-key')
     writeFileSync(secretFile, `${SECRET}\n`)
     const config = loadRelayConfig({
       ORCA_RELAY_PUBLIC_URL: 'http://127.0.0.1:27183',
-      ORCA_RELAY_SELF_HOSTED_AUTH: 'true',
-      ORCA_RELAY_SELF_HOSTED_GROUP_SECRET_FILE: secretFile,
-      ORCA_RELAY_SELF_HOSTED_JWK_FILE: join(dir, 'auth', 'jwk.json'),
-      ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'test-assignment-key-with-at-least-32-bytes',
+      ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE: secretFile,
       ORCA_RELAY_DATA_DIR: dir
     })
-    expect(config.selfHostedAuth?.groupSecret).toBe(SECRET)
+    expect(config.selfHostedAuth?.relayAccessKey).toBe(SECRET)
+    expect(config.selfHostedAuth?.groupUserId).toBe('self-host')
+    expect(config.assignmentSigningKey).toHaveLength(32)
     expect(config.publicUrl).toBe('http://127.0.0.1:27183')
   })
 
   it('signs host and directory tokens verifiable against its own JWKS', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const config = selfHostedConfig(join(dir, 'auth', 'jwk.json'))
+    const config = selfHostedConfig(dir)
     const { app } = makeApp(config)
     const jwks = createLocalJWKSet(
       (await (await app.request('/jwks.json')).json()) as Parameters<typeof createLocalJWKSet>[0]
@@ -127,10 +124,10 @@ describe('self-hosted relay auth', () => {
     expect(await createRelayTokenVerifier(config, jwks)(directoryToken)).toBeNull()
   })
 
-  it('refuses a wrong group secret and a mismatched host key binding', async () => {
+  it('refuses a wrong relay access key and a mismatched host key binding', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const config = selfHostedConfig(join(dir, 'auth', 'jwk.json'))
+    const config = selfHostedConfig(dir)
     const { app } = makeApp(config)
     const host = hostKeyPair()
     const unauthorized = await app.request('/v1/desktop/auth/relay-token', {
@@ -192,7 +189,7 @@ describe('host directory and enrollment routes', () => {
   it('returns directory entries and maps offline/enrollment errors without leaking secrets', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const config = selfHostedConfig(join(dir, 'auth', 'jwk.json'))
+    const config = selfHostedConfig(dir)
     const { app, auth } = makeApp(config)
     const directory = createDirectoryTokenVerifier(config, createLocalJWKSet({ keys: [auth.publicJwk] }))
     void directory
@@ -277,7 +274,7 @@ describe('host directory and enrollment routes', () => {
   it('starts enrollment and returns an invite on approval', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)
-    const config = selfHostedConfig(join(dir, 'auth', 'jwk.json'))
+    const config = selfHostedConfig(dir)
     const { app, auth } = makeApp(config)
     const host = hostKeyPair()
     const client = hostKeyPair()
