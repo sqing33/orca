@@ -1,6 +1,13 @@
 import type WebSocket from 'ws'
 import type { E2EEKeypair } from '../../rpc/server/pairing/e2ee-keypair'
-import type { RelayConnectionOpenMessage, RelayDrainMessage } from './relay-control-protocol'
+import type {
+  RelayConnectionOpenMessage,
+  RelayDrainMessage,
+  RelayEnrollBeginMessage,
+  RelayEnrollBeginReply,
+  RelayEnrollCompleteMessage,
+  RelayEnrollCompleteReply
+} from './relay-control-protocol'
 
 export type RelayControlClientOptions = {
   cellUrl: string
@@ -13,6 +20,8 @@ export type RelayControlClientOptions = {
   previousGeneration?: number
   controlResumeSecret?: string
   onConnectionOpen: (message: RelayConnectionOpenMessage) => void
+  onEnrollBegin?: (request: RelayEnrollBeginMessage) => Promise<RelayEnrollBeginReply>
+  onEnrollComplete?: (request: RelayEnrollCompleteMessage) => Promise<RelayEnrollCompleteReply>
   onDrain: (message: RelayDrainMessage) => void
   onClose: (code: number) => void
   onPendingChanged?: () => void

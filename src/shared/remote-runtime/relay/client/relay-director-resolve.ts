@@ -2,6 +2,7 @@ import * as z from 'zod'
 import { parseRetryAfterHeaderMs } from '../../../network/retry-after-header'
 import type { MobileRelayEndpoint } from '../mobile-relay-credential-contract'
 import { lazyZodSchema } from '../../../schema/lazy-zod-schema'
+import { isCanonicalRelayOrigin } from '../../pairing/relay-origin'
 
 const MAX_RESPONSE_BYTES = 16 * 1024
 // Cap director pacing so one header cannot park recovery indefinitely.
@@ -55,7 +56,7 @@ const ResolveResponseSchema = lazyZodSchema(() =>
   z
     .object({
       v: z.literal(1),
-      cellUrl: z.string().refine(isCanonicalHttpsOrigin),
+      cellUrl: z.string().refine(isCanonicalRelayOrigin),
       assignmentEpoch: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
       leaseExpiresAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
     })
@@ -109,7 +110,7 @@ export async function resolveRelayEndpoint(args: {
 }
 
 function frontDoorFallbackOrigin(relay: MobileRelayEndpoint): string | null {
-  return isCanonicalHttpsOrigin(relay.cellUrl) && relay.cellUrl !== relay.directorUrl
+  return isCanonicalRelayOrigin(relay.cellUrl) && relay.cellUrl !== relay.directorUrl
     ? relay.cellUrl
     : null
 }
@@ -165,14 +166,5 @@ async function postResolve(
     throw controller.signal.aborted ? new RelayDirectorResolveTimeoutError(timeoutMs) : error
   } finally {
     clearTimeout(timer)
-  }
-}
-
-function isCanonicalHttpsOrigin(value: string): boolean {
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'https:' && parsed.origin === value
-  } catch {
-    return false
   }
 }

@@ -1,14 +1,15 @@
 import * as z from 'zod'
 import { unshippedTestSwitchOn } from '../../app-lifecycle/unshipped-test-switch'
+import { selfHostedRelayEnabled } from '../relay/self-hosted-relay'
 import { RemoteRuntimeClientError } from '../remote-runtime-client-error'
 import { PAIRING_RELAY_OFFER_FIELDS, type PairingRelay } from './mobile-relay-pairing-offer'
 import { encodePairingOffer, parsePairingCode } from './pairing'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 
 /**
- * Test-only Relay reach for a paired runtime (dev builds, `ORCA_TEST_RUNTIME_RELAY_PAIRING`): the
- * host's cell, Relay host id and first invite, kept where a paired server keeps its address. No
- * socket opener can dial it, so a host reached this way is reached only over its Relay link.
+ * Relay reach for a paired runtime: the host's cell, Relay host id and first invite, kept where
+ * a paired server keeps its address. No socket opener can dial it, so a host reached this way is
+ * reached only over its Relay link.
  */
 const RELAY_ENDPOINT_PREFIX = 'orca-relay:'
 const RUNTIME_RELAY_PAIRING_TEST_SWITCH = 'ORCA_TEST_RUNTIME_RELAY_PAIRING'
@@ -18,22 +19,28 @@ export function runtimeRelayPairingTestSwitchOn(): boolean {
   return unshippedTestSwitchOn(RUNTIME_RELAY_PAIRING_TEST_SWITCH)
 }
 
-/** Token auth carries capabilities on direct sockets; over Relay only for the test pairing, so a
- *  phone's Relay auth keeps the exact v2 key set every host accepts. */
-export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boolean {
-  return transport === 'direct' || runtimeRelayPairingTestSwitchOn()
+/** Runtime Relay pairing is available to self-hosted relay deployments and dev test builds. */
+export function runtimeRelayPairingEnabled(): boolean {
+  return selfHostedRelayEnabled() || runtimeRelayPairingTestSwitchOn()
 }
 
-/** Under the test switch, a paired desktop with a Relay binding reaches its host over Relay. */
+/** Token auth carries capabilities on direct sockets; over Relay when runtime Relay pairing is enabled. */
+export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boolean {
+  return transport === 'direct' || runtimeRelayPairingEnabled()
+}
+
+/** A paired desktop with a Relay binding reaches its host over Relay when pairing is enabled or keyed. */
 export function isTestRelayRuntimeDevice(
-  device: { scope: string; relayBinding?: unknown } | null | undefined
+  device: { scope: string; relayBinding?: unknown; credentialKind?: string } | null | undefined
 ): boolean {
   return (
     device?.scope === 'runtime' &&
     device.relayBinding !== undefined &&
-    runtimeRelayPairingTestSwitchOn()
+    (runtimeRelayPairingEnabled() || device.credentialKind === 'device-key')
   )
 }
+
+export const isRelayBoundRuntimeDevice = isTestRelayRuntimeDevice
 
 const RuntimeRelayReachSchema = lazyZodSchema(() =>
   z.object({
@@ -98,12 +105,14 @@ export function redactRuntimeRelayEndpoint(endpoint: string): string {
   return `${RELAY_ENDPOINT_PREFIX}${reach?.relayHostId ?? 'invalid'}`
 }
 
-/** Under the test switch, a pairing code with a Relay invite pairs over Relay only. */
+/** A pairing code with a Relay invite pairs over Relay only when runtime Relay pairing is enabled. */
 export function withTestRelayReach(pairingCode: string): string {
-  const offer = runtimeRelayPairingTestSwitchOn() ? parsePairingCode(pairingCode) : null
+  const offer = runtimeRelayPairingEnabled() ? parsePairingCode(pairingCode) : null
   if (!offer?.relay) {
     return pairingCode
   }
   const { relay, ...direct } = offer
   return encodePairingOffer({ ...direct, endpoint: runtimeRelayEndpoint(relay) })
 }
+
+export const withRelayReach = withTestRelayReach

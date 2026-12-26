@@ -25,6 +25,7 @@ export function describeNetworkAddress(
     case 'vpn':
     case 'public':
     case 'custom':
+    case 'relay':
       return `${interfaceName} · ${address}`
   }
 }

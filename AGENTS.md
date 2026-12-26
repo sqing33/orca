@@ -1,3 +1,17 @@
+# Git 规范
+
+- 提交信息使用**中文**
+- 格式：`<type>(<scope>): <描述>`
+- type：feat / fix / refactor / docs / test / chore / style / perf
+- 禁止 `git reset --hard`、`git push --force`、`git rebase`、`git branch -D`、`git checkout -- .`
+- 撤销用 `git revert`
+- **复杂改动默认自动提交**（任务收尾时主动 `git commit`，不要等用户催；不要默认 `git push`）
+  - 触发：多文件/跨模块、OpenSpec 变更、主路径功能与修复、重构、DB/API/调度/Bot/Agent 行为变更、影响可复现性的配置
+  - 粒度：按可独立回滚的逻辑块提交；长任务中途可阶段提交，避免全部堆在工作区
+  - 信息：遵循上述中文 conventional 格式，写清「为什么」
+- **简单改动可以不提交**：纯文案/样式微调、本地调试日志、单处小修（约 < 20 行、单文件）且用户未要求落库时，完成即可
+- 用户明确说「不要提交 / 先别 commit」时以用户为准；用户要求提交时立即提交
+
 # 本地类型检查约定
 
 - 只使用项目脚本做类型检查：`pnpm tc:node`、`pnpm tc:web`、`pnpm tc:cli` 或 `pnpm check:changed`；禁止裸跑 `tsc`、`tsc -b`、`npx tsc`、`node_modules/.bin/tsc`、`pnpm exec tsc`。

@@ -1,12 +1,10 @@
 // Per-device revocable tokens isolate compromises; persist with hardened metadata-style permissions.
 import type { DeviceScope } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { mintTokenDevice } from './device-credential'
-import { planDeviceKeyFork } from './device-key-fork'
 import {
   isExchangeSignIn,
   planForkedTicketRetirement,
-  planTicketExchange,
-  promoteExchangedTicket
+  planTicketExchange
 } from './pairing-ticket-exchange'
 import { planIdleEphemeralPrune } from './ephemeral-device-rows'
 import { DeviceRegistrySightings } from './device-registry-sightings'
@@ -20,6 +18,9 @@ import {
 } from './delegated-mobile-devices'
 import type { RuntimeDeviceGrant } from '../../callers/rpc-method-permission'
 import { validGrants } from './device-registry-row-validation'
+import { planEnrolledRuntimeDevice } from './device-registry-enrollment'
+import { retirePairingTokenRow } from './device-registry-pairing-token'
+import { forkDeviceKeyRow } from './device-registry-fork'
 import {
   reusablePairingOffer,
   withoutExpiredUnboundOffers,
@@ -180,6 +181,19 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     return true
   }
 
+  /** Adds (or confirms) a runtime client enrolled by password; its key alone signs in. */
+  addEnrolledRuntimeDevice(input: {
+    deviceId: string
+    devicePublicKeyB64: string
+    name: string
+    relayBinding: RelayDeviceBinding
+  }): DeviceEntry {
+    this.adoptExternalEdits({ fresh: true })
+    const plan = planEnrolledRuntimeDevice(this.devices, input, Date.now())
+    this.devices = this.save(plan.nextDevices, { durable: true })
+    return this.getDevice(input.deviceId) ?? plan.entry
+  }
+
   /** The offer re-advertisement under `offerTtlMs` would reuse (only when its token is still in memory). */
   getPendingDevice(
     scope: DeviceScope = 'mobile',
@@ -275,21 +289,14 @@ export class DeviceRegistry extends DeviceRegistrySightings {
 
   /** First sign-in with the replacement; a failed write keeps both tokens and retries next sign-in. */
   private retirePairingToken(device: DeviceEntry): DeviceEntry {
-    const promoted = promoteExchangedTicket(device)
-    try {
-      this.devices = this.save(
-        this.devices.map((d) => (d === device ? promoted : d)),
-        { durable: true }
-      )
-      return this.getDevice(device.deviceId) ?? promoted
-    } catch (error) {
-      console.error('[runtime] Failed to retire an exchanged pairing token:', error)
-      return {
-        ...device,
-        tokenHash: promoted.tokenHash,
-        callerFingerprint: promoted.callerFingerprint
-      }
-    }
+    return retirePairingTokenRow(
+      {
+        devices: this.devices,
+        save: (devices, options) => (this.devices = this.save(devices, options)),
+        getDevice: (deviceId) => this.getDevice(deviceId)
+      },
+      device
+    )
   }
 
   // Clients erase keys on unknown; reserve that verdict for readable absence.
@@ -307,26 +314,14 @@ export class DeviceRegistry extends DeviceRegistrySightings {
     label: string,
     options: { ephemeral?: boolean } = {}
   ): DeviceEntry {
-    const fork = planDeviceKeyFork(
-      this.devices,
+    return forkDeviceKeyRow({
+      devices: this.devices,
       legacyDeviceId,
       devicePublicKeyB64,
       label,
-      Date.now(),
-      options
-    )
-    if (fork.created) {
-      // Remembered so the link is never reported as an outdated client once session keys are gone.
-      const next = options.ephemeral
-        ? fork.nextDevices.map((device) =>
-            device.deviceId === legacyDeviceId && device.servesSessionBrowsers !== true
-              ? { ...device, servesSessionBrowsers: true as const }
-              : device
-          )
-        : fork.nextDevices
-      this.devices = this.save(next, { durable: true })
-    }
-    return fork.entry
+      options,
+      save: (devices) => (this.devices = this.save(devices, { durable: true }))
+    })
   }
 
   /** Removal revokes credentials, so pruning must persist durably. */

@@ -21,6 +21,7 @@ import { ShadowDirectoryCompare } from './cell/seats/shadow-directory-compare.js
 import { type ShadowSeatPoller, startShadowSeatPoller } from './cell/seats/shadow-seat-directory.js'
 import type { RelayConfig } from './config.js'
 import { HostSessionRegistry } from './connections/host-session-registry.js'
+import { HostDirectoryStore } from './directory/host-directory-store.js'
 import { RelayConnectionLedger } from './connections/relay-connection-ledger.js'
 import { ProcessQueuedByteBudget } from './connections/splice-forwarder.js'
 import { attachRelayUpgrades } from './connections/upgrades/relay-upgrades.js'
@@ -75,6 +76,7 @@ export function createRelayServer(
   const relayJwks = createStaleIfErrorJWKSet(new URL(config.jwksUrl))
   const verifyRelayToken = createRelayTokenVerifier(config, relayJwks)
   const store = new RelayCredentialStore(observedDatabase, now)
+  const directoryStore = new HostDirectoryStore(observedDatabase, now)
   // Bound once the poller below exists; without one, no poll ever reads as dead.
   const pollEvidence: { deadCellVerdict?: ShadowSeatPoller['deadCellVerdict'] } = {}
   const assignments = new RelayAssignmentStore(observedDatabase, now, {
@@ -167,7 +169,8 @@ export function createRelayServer(
       key: config.assignmentSigningKey,
       cellId: config.cellId
     }),
-    cellReserve && cellReserveAdmission({ config, reserve: cellReserve, databaseShedding, cellFlags })
+    cellReserve && cellReserveAdmission({ config, reserve: cellReserve, databaseShedding, cellFlags }),
+    directoryStore
   )
   if (cellReserve) {
     startCellReserveModeWatch({
@@ -239,7 +242,25 @@ export function createRelayServer(
       shadowCompare &&
       ((route, identity, answer) => {
         shadowCompare.compare(route, identity, answer)
-      })
+      }),
+    ...(config.selfHostedAuth
+      ? {
+          selfHostedDirectory: {
+            listHosts: (userId) => directoryStore.listHosts(userId),
+            getHost: (userId, relayHostId) => directoryStore.getHost(userId, relayHostId),
+            isHostOnline: (input) =>
+              sessions.hasActiveControl({ userId: input.userId, relayHostId: input.relayHostId }),
+            hostSupportsEnrollment: (input) => sessions.hostSupportsEnrollment(input),
+            hostAssignmentEpoch: (input) => sessions.get(input)?.assignmentEpoch ?? 1,
+            beginEnrollment: (input, request, timeoutMs) =>
+              sessions.beginEnrollment(input, request, timeoutMs),
+            completeEnrollment: (input, request, timeoutMs) =>
+              sessions.completeEnrollment(input, request, timeoutMs),
+            consumeEnrollmentRate: (input) => store.consumeRate(input),
+            createInvite: (input, relayDeviceId) => store.createInvite(input, relayDeviceId)
+          }
+        }
+      : {})
   })
   const observedFetch: typeof app.fetch = async (...args) => {
     const startedAt = performance.now()

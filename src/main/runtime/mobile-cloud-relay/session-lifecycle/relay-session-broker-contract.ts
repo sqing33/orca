@@ -5,6 +5,14 @@ import type { E2EEKeypair } from '../../rpc/server/pairing/e2ee-keypair'
 import type { MobileSocketWiring } from '../../rpc/mobile/mobile-socket-wiring'
 import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
 import type { RelayRegion } from '../region-selection/relay-region-probe'
+import type { RelayControlClient } from '../control-channel/relay-control-client'
+import type {
+  RelayEnrollBeginMessage,
+  RelayEnrollBeginReply,
+  RelayEnrollCompleteMessage,
+  RelayEnrollCompleteReply,
+  RelayEnrollmentContext
+} from '../control-channel/relay-control-protocol'
 import type {
   RelayRegionDecision,
   RelayRegionWindow
@@ -40,6 +48,15 @@ export type RelaySessionBrokerOptions = {
   fetch?: typeof globalThis.fetch
   createControlSocket?: (url: string, relayJwt: string) => WebSocket
   createDataSocket?: (url: string, headers?: Record<string, string>) => WebSocket
+  onControlActive?: (control: RelayControlClient, relayHostId: string) => void
+  onEnrollBegin?: (
+    context: RelayEnrollmentContext,
+    request: RelayEnrollBeginMessage
+  ) => Promise<RelayEnrollBeginReply>
+  onEnrollComplete?: (
+    context: RelayEnrollmentContext,
+    request: RelayEnrollCompleteMessage
+  ) => Promise<RelayEnrollCompleteReply>
   random?: () => number
   now?: () => number
 }

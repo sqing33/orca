@@ -1,6 +1,6 @@
 import {
   isTestRelayRuntimeDevice,
-  runtimeRelayPairingTestSwitchOn
+  runtimeRelayPairingEnabled
 } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
 import type { DeviceRegistry } from './pairing/device-registry'
@@ -65,6 +65,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     )
   }
 
+  getRelayHostDisplayName(): string {
+    return this.runtime.readMachineName()
+  }
+
   getE2EEPublicKey(): string | null {
     return this.e2eeKeypair?.publicKeyB64 ?? null
   }
@@ -95,8 +99,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) !== 'local-only'
         ? phone
         : null) ??
-      // Test-only: a paired desktop takes a Relay binding in a dev build (runtime-relay-endpoint.ts).
-      (phone?.scope === 'runtime' && runtimeRelayPairingTestSwitchOn() ? phone : null)
+      (phone?.scope === 'runtime' &&
+      (runtimeRelayPairingEnabled() || phone.relayBinding !== undefined)
+        ? phone
+        : null)
     if (!current) {
       return false
     }

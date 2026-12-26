@@ -3841,7 +3841,8 @@
         "remotePairingUnreachable": "Cannot reach Orca at {{endpoint}}.",
         "remotePairingInvalidDetails": "This access link contains invalid connection details.",
         "remotePairingSaveFailed": "Orca verified the host but could not save it. Check browser storage and try again.",
-        "remotePairingRepairUnavailable": "Re-pairing is not available in the browser. Pair this browser with the server again."
+        "remotePairingRepairUnavailable": "Re-pairing is not available in the browser. Pair this browser with the server again.",
+        "relayPairingDesktopOnly": "Relay servers can only be added from the Orca desktop app."
       },
       "web": {
         "preload": {
@@ -4195,7 +4196,8 @@
         "vpn": "VPN address",
         "lan": "Private LAN address",
         "public": "Public address",
-        "custom": "Custom hostname"
+        "custom": "Custom hostname",
+        "relay": "Orca Relay"
       },
       "ensure": {
         "simulator": {
@@ -36708,5 +36710,52 @@
   "resetUndo": {
     "message": "{{setting}} reset to default",
     "undo": "Undo"
+  },
+  "selfHostedRelay": {
+    "passwordTooShort": "Use at least 8 characters.",
+    "passwordTooLong": "Password is too long.",
+    "passwordNeedsLetter": "Include at least one letter.",
+    "passwordNeedsDigit": "Include at least one digit.",
+    "passwordWhitespace": "Password cannot contain spaces.",
+    "passwordInvalid": "Password is not valid.",
+    "listHostsFailed": "Could not load self-hosted relay hosts.",
+    "passwordSaved": "Enrollment password saved.",
+    "passwordSaveFailed": "Could not save enrollment password.",
+    "keyGenerated": "Enrollment key generated.",
+    "keyGenerateFailed": "Could not generate enrollment key.",
+    "enableNeedsPassword": "Set a password or generate a key first.",
+    "enableToggleFailed": "Could not change enrollment setting.",
+    "clearFailed": "Could not clear enrollment password.",
+    "passwordRequired": "Enter the host password or key.",
+    "updatedHost": "Updated connection to {{name}}.",
+    "enrolledHost": "Connected to {{name}}.",
+    "enrollFailed": "Could not connect to that host.",
+    "sectionTitle": "Self-hosted relay",
+    "hostEnrollmentTitle": "Allow new devices to join this computer",
+    "hostEnrollmentDescription": "Set a password or generate a one-time key. Devices that join with it get their own credential.",
+    "enableEnrollmentLabel": "Allow password enrollment",
+    "passwordConfigured": "Enrollment is configured.",
+    "passwordLabel": "Enrollment password",
+    "passwordPlaceholder": "At least 8 characters with a letter and a digit",
+    "savePassword": "Save",
+    "generateKey": "Generate key",
+    "clearPassword": "Clear password",
+    "generatedKeyLabel": "Generated key",
+    "generatedKeyHint": "Copy this key to the other device now. It cannot be shown again.",
+    "copyKey": "Copy",
+    "hostsTitle": "Hosts on this relay",
+    "hostsDescription": "Enter a host password or generated key to connect.",
+    "refreshing": "Refreshing…",
+    "refresh": "Refresh",
+    "noHosts": "No hosts are registered on this relay yet.",
+    "online": "Online",
+    "offline": "Offline",
+    "hostOfflineHint": "Host is offline",
+    "hostEnrollmentDisabledHint": "Password enrollment is off on this host",
+    "connect": "Connect",
+    "connectDialogTitle": "Connect to {{name}}",
+    "connectDialogDescription": "Enter the enrollment password or generated key from that computer.",
+    "cancel": "Cancel",
+    "connecting": "Connecting…"
   }
 }

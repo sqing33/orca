@@ -54,6 +54,7 @@ export function installRelayHost(options: RelayHostOptions): RelayHost {
         userDataPath: options.userDataPath,
         appVersion: options.appVersion,
         runtimeRpc: options.runtimeRpc,
+        hostDisplayName: options.runtimeRpc.getRelayHostDisplayName(),
         onStatus: (status, ...detail) => {
           recordRelayHistory('status', status)
           options.onStatus(status, ...detail)

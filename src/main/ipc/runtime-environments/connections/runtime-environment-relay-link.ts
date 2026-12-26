@@ -30,9 +30,43 @@ import {
 import { isRuntimeEnvironmentManuallyDisconnected } from '../connectivity/runtime-environment-manual-disconnect'
 import { sharedHostOneLinkOn } from '../../../bots/team-share/shared-host-one-link-switch'
 import { pairedRuntimeConnectionIdentity } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
+import {
+  getPersistedRelayLinkEntry,
+  savePersistedRelayLinkEntry
+} from './runtime-environment-relay-link-entry-store'
 
-// Test-only Relay pairings keep their resume credential for this app run; a restart pairs again.
+// Persistent Relay credentials survive app restarts; the in-memory cache is keyed by connection identity.
 const entries = new Map<string, SharedHostLinkEntry>()
+let relayLinkUserDataPath: string | null = null
+
+/** Binds persisted Relay invite/resume entries to this process's profile data directory. */
+export function configureRelayLinkStore(userDataPath: string): void {
+  if (relayLinkUserDataPath !== userDataPath) {
+    entries.clear()
+  }
+  relayLinkUserDataPath = userDataPath
+}
+
+export function relayCredentialStoreFor(
+  connection: PairedRuntimeConnection
+): RuntimeRelayCredentialStore {
+  const key = pairedRuntimeConnectionIdentity(connection)
+  return {
+    entry: () =>
+      entries.get(key) ??
+      (relayLinkUserDataPath
+        ? getPersistedRelayLinkEntry(relayLinkUserDataPath, key)
+        : undefined) ??
+      runtimeRelayLinkEntry(connection) ??
+      undefined,
+    save: (entry) => {
+      entries.set(key, entry)
+      if (relayLinkUserDataPath) {
+        savePersistedRelayLinkEntry(relayLinkUserDataPath, key, entry)
+      }
+    }
+  }
+}
 // Each Relay host's dial memory, so an explicit Connect or a wake can lift its offline hold.
 const dialMemories = new Map<string, RelayRuntimeDialMemory>()
 // The same, for each Relay host's relayed-WSL-host socket (relayed-wsl-host-connection.ts).
@@ -61,16 +95,12 @@ export function relayControlChannelOpener(
   if (!isRuntimeRelayEndpoint(connection.endpoint)) {
     return null
   }
-  const key = pairedRuntimeConnectionIdentity(connection)
-  // A host signed in to by key is a share's: once the share is gone, nothing is left to dial.
+  // A shared agent's host keeps its own credential store; other hosts persist by connection identity.
+  // A share's sign-in key loses its dial with the share; an enrolled self-hosted key persists.
+  const shareKeyed = connection.credential.kind === 'device-key' && 'sign' in connection.credential
   const store: RuntimeRelayCredentialStore =
     sharedHostRelay ??
-    (connection.credential.kind === 'device-key'
-      ? { entry: () => undefined, save: () => {} }
-      : {
-          entry: () => entries.get(key) ?? runtimeRelayLinkEntry(connection) ?? undefined,
-          save: (entry) => void entries.set(key, entry)
-        })
+    (shareKeyed ? { entry: () => undefined, save: () => {} } : relayCredentialStoreFor(connection))
   return (clientCapabilities) => {
     const relay = relayRuntimeChannelOpener(connection, {
       platform,

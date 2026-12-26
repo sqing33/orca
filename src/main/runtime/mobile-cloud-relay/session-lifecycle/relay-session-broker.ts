@@ -17,12 +17,21 @@ import {
 } from '../director/relay-http-client'
 import { relayIdentityKey } from '../authentication/relay-auth-identity'
 import type { RelayControlRecovery } from '../authentication/relay-coordinated-broker'
+import type { RelayHostInfoMessage } from '../control-channel/relay-control-protocol'
 import { RelayOriginPool } from '../origin-lifecycle/relay-origin-pool'
 import { RelayRegionRefresh } from '../region-selection/relay-region-refresh'
 import { relayRenewalDelayMs } from './relay-renewal-jitter'
 import * as renewalOrigin from './relay-renewal-origin'
 import { RelayWallClockTimer } from './relay-wall-clock-timer'
 import { singleFlight } from './relay-single-flight'
+import {
+  confirmBrokerResume,
+  installBrokerCredential,
+  readBrokerCredentialInstallStatus,
+  relayBrokerEndpoint,
+  relayBrokerPairingRelay,
+  type RelaySessionBrokerCredentialOps
+} from './relay-session-broker-credential'
 
 export class RelaySessionBroker {
   private readonly relayHostId: string
@@ -52,6 +61,9 @@ export class RelaySessionBroker {
       fetch: options.fetch,
       createControlSocket: options.createControlSocket,
       createDataSocket: options.createDataSocket,
+      onControlActive: options.onControlActive,
+      onEnrollBegin: options.onEnrollBegin,
+      onEnrollComplete: options.onEnrollComplete,
       random: options.random,
       now: options.now
     })
@@ -109,18 +121,11 @@ export class RelaySessionBroker {
   }
 
   get endpoint(): RelayCredentials.MobileRelayEndpoint | null {
-    const assignment = this.originPool.activeAssignment
-    if (!assignment) {
-      return null
-    }
-    return {
-      v: 1,
-      directorUrl: this.options.authConfig.relayDirectorUrl,
-      cellUrl: assignment.cellUrl,
-      assignmentEpoch: assignment.assignmentEpoch,
-      relayHostId: this.relayHostId,
-      e2eeFraming: 2
-    }
+    return relayBrokerEndpoint(
+      this.options.authConfig.relayDirectorUrl,
+      this.relayHostId,
+      this.originPool.activeAssignment
+    )
   }
 
   async createPairingRelay(relayDeviceId: string): Promise<PairingRelay> {
@@ -131,15 +136,24 @@ export class RelaySessionBroker {
     }
     const invite = await control.createInvite(relayDeviceId)
     this.assertCurrent()
-    return {
-      v: 1,
-      directorUrl: this.options.authConfig.relayDirectorUrl,
-      cellUrl: assignment.cellUrl,
-      assignmentEpoch: assignment.assignmentEpoch,
-      relayHostId: this.relayHostId,
-      inviteToken: invite.inviteToken,
-      inviteExpiresAt: invite.expiresAt,
-      e2eeFraming: 2
+    return relayBrokerPairingRelay(
+      this.options.authConfig.relayDirectorUrl,
+      this.relayHostId,
+      assignment,
+      { inviteToken: invite.inviteToken, inviteExpiresAt: invite.expiresAt }
+    )
+  }
+
+  sendHostInfo(info: RelayHostInfoMessage): boolean {
+    const control = this.originPool.activeControl
+    if (!control?.isLive()) {
+      return false
+    }
+    try {
+      control.sendHostInfo(info)
+      return true
+    } catch {
+      return false
     }
   }
 
@@ -156,49 +170,29 @@ export class RelaySessionBroker {
     params: RelayCredentials.PairingProvisionRelayParams,
     authorization: DeviceCredentialInstallAuthorization
   ): Promise<RelayCredentials.DeviceCredentialInstalled> {
-    const control =
-      authorization.mode === 'relay-basis'
-        ? this.originPool.controlForBasis(authorization.basisConnId)
-        : this.originPool.activeControl
-    if (!control) {
-      throw new Error('relay_control_not_active')
-    }
-    const message = await control.installCredential({
-      relayDeviceId,
-      authorization,
-      ...params
-    })
-    this.assertCurrent()
-    const { type: _type, ...result } = message
-    return result
+    return await installBrokerCredential(this.credentialOps(), relayDeviceId, params, authorization)
   }
 
   async credentialInstallStatus(
     relayDeviceId: string,
     reqId: string
   ): Promise<RelayCredentials.DeviceCredentialInstallStatusResult> {
-    const control = this.originPool.activeControl
-    if (!control) {
-      throw new Error('relay_control_not_active')
-    }
-    const message = await control.credentialInstallStatus(relayDeviceId, reqId)
-    this.assertCurrent()
-    const { type: _type, ...result } = message
-    return result
+    return await readBrokerCredentialInstallStatus(this.credentialOps(), relayDeviceId, reqId)
   }
 
   async confirmResume(
     basisConnId: string,
     reqId: string
   ): Promise<RelayCredentials.DeviceResumeConfirmed> {
-    const control = this.originPool.controlForBasis(basisConnId)
-    if (!control) {
-      throw new Error('relay_basis_origin_not_found')
+    return await confirmBrokerResume(this.credentialOps(), basisConnId, reqId)
+  }
+
+  private credentialOps(): RelaySessionBrokerCredentialOps {
+    return {
+      activeControl: () => this.originPool.activeControl,
+      controlForBasis: (basisConnId) => this.originPool.controlForBasis(basisConnId),
+      assertCurrent: () => this.assertCurrent()
     }
-    const message = await control.confirmResume(basisConnId, reqId)
-    this.assertCurrent()
-    const { type: _type, ...result } = message
-    return result
   }
 
   closeNow(hostCloseReason?: RelayHostCloseReason): void {

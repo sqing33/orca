@@ -8,7 +8,7 @@ import {
   isRuntimeRelayEndpoint,
   redactRuntimeRelayEndpoint
 } from '../pairing/runtime-relay-endpoint'
-import { sharedHostConnection } from '../pairing/shared-host-keys'
+import { enrolledDeviceConnection, sharedHostConnection } from '../pairing/shared-host-keys'
 import type { WslHostServerStop } from '../wsl-hosts/wsl-host-types'
 import {
   KnownRuntimeEnvironmentSchema,
@@ -210,6 +210,7 @@ export function getPreferredPairedRuntimeConnection(
   const endpoint = preferredEndpoint(environment)
   const connection =
     sharedHostConnection(endpoint, environment.pairedDeviceId) ??
+    enrolledDeviceConnection(endpoint, environment.pairedDeviceId) ??
     pairedRuntimeConnectionFromOffer({
       endpoint: endpoint.endpoint,
       deviceToken: endpoint.deviceToken,

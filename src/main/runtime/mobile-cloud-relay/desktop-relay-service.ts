@@ -1,13 +1,13 @@
 import type { OrcaCloudAuthConfig } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { MobilePairingConnectionContext } from '../rpc/server/runtime-rpc-pairing-types'
 import type { OrcaRuntimeRpcServer } from '../rpc/server/runtime-rpc'
+import type { RelayHostCloseReason } from '../../../shared/remote-runtime/relay/relay-host-close-reason'
 import type {
   DeviceCredentialInstalled,
   PairingGetEndpointsParams,
   PairingGetEndpointsResult,
   PairingProvisionRelayParams
 } from '../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
-import type { RelayHostCloseReason } from '../../../shared/remote-runtime/relay/relay-host-close-reason'
 import { isBackgroundRefreshSuspended } from '../../power/system-power-lifecycle'
 import { readRelayAuthContext } from './authentication/relay-auth-context'
 import { relayIdentityKey } from './authentication/relay-auth-identity'
@@ -21,11 +21,22 @@ import type {
   RelayDeviceBinding,
   RelayRevokeOutboxItem
 } from './pairing/relay-revoke-outbox'
-import { pairingAuthorizationForContext } from './pairing/relay-pairing-authorization'
+import {
+  assertRelayHostMatches,
+  provisionRelayDevice,
+  readRelayEndpoints,
+  resolveRelayBindingDeviceId,
+  type DesktopRelayPhoneRequestDeps
+} from './desktop-relay-phone-requests'
 import { deriveRelayHostId } from './director/relay-http-client'
 import { RelayDemandLedger } from './demand/relay-demand-ledger'
 import { createRelayRegionPreferenceReader } from './region-selection/relay-region-preference-reader'
 import { createRelayNetworkRoutes } from './relay-network-routes'
+import { selfHostedRelayEnabled } from '../../../shared/remote-runtime/relay/self-hosted-relay'
+import type { RelayControlClient } from './control-channel/relay-control-client'
+import type { RelayHostInfoMessage } from './control-channel/relay-control-protocol'
+import { RelayEnrollmentHost } from './enrollment/relay-enrollment-host'
+import { getHostEnrollmentService } from './enrollment/relay-enrollment-service'
 
 type DesktopRelayServiceOptions = {
   authConfig: OrcaCloudAuthConfig
@@ -33,19 +44,26 @@ type DesktopRelayServiceOptions = {
   appVersion: string
   runtimeRpc: OrcaRuntimeRpcServer
   onStatus: MobileRelayStatusPublisher
+  hostDisplayName?: string
 }
 
 // Revive dead brokers lacking retry timers (sleep/token expiry) without requiring user Retry.
 const RELAY_LIVENESS_INTERVAL_MS = 5 * 60_000
 // Phone readiness budgets are shorter so replies arrive before their deadline.
 const PAIRING_MINT_READINESS_WAIT_MS = 20_000
-const PHONE_REQUEST_READINESS_WAIT_MS = 10_000
 
 export class DesktopRelayService {
   private readonly coordinator: RelayAuthCoordinator
   private readonly revokeOutbox: RelayRevokeOutbox
   private readonly runtimeRpc: OrcaRuntimeRpcServer
   private readonly demandLedger: RelayDemandLedger
+  private readonly enrollmentHost = new RelayEnrollmentHost()
+  private readonly enrollmentService: ReturnType<typeof getHostEnrollmentService>
+  private readonly selfHosted = selfHostedRelayEnabled()
+  private readonly hostDisplayName: string
+  private readonly appVersion: string
+  private readonly stopListeningHostInfo: () => void
+  private readonly phoneDeps: DesktopRelayPhoneRequestDeps
   private demandExpiryTimer: ReturnType<typeof setTimeout> | null = null
   private livenessTimer: ReturnType<typeof setInterval> | null = null
   private stopped = false
@@ -58,11 +76,16 @@ export class DesktopRelayService {
     }
     this.runtimeRpc = options.runtimeRpc
     this.revokeOutbox = options.runtimeRpc.getRelayRevokeOutbox()
+    this.hostDisplayName = options.hostDisplayName ?? ''
+    this.appVersion = options.appVersion
+    this.enrollmentService = getHostEnrollmentService(options.userDataPath)
+    this.stopListeningHostInfo = this.enrollmentService.onHostInfoChanged(() => this.sendHostInfo())
     this.demandLedger = new RelayDemandLedger({
       deviceRegistry: options.runtimeRpc.getDeviceRegistry()!,
       botShareDevices: () => options.runtimeRpc.getBotShareDevices()?.list() ?? [],
       revokeOutbox: this.revokeOutbox,
-      relayHostId: deriveRelayHostId(keypair.publicKey)
+      relayHostId: deriveRelayHostId(keypair.publicKey),
+      alwaysOn: selfHostedRelayEnabled()
     })
     const regionPreference = createRelayRegionPreferenceReader(options)
     this.coordinator = new RelayAuthCoordinator({
@@ -84,6 +107,20 @@ export class DesktopRelayService {
           measureRegionDecision: regionPreference.measureRegionDecision,
           onAssignedCellActive: regionPreference.noteAssignedCell,
           onStatus: options.onStatus,
+          onEnrollBegin: async (context, request) =>
+            this.enrollmentHost.handleBegin({
+              ...context,
+              request,
+              service: this.enrollmentService
+            }),
+          onEnrollComplete: async (context, request) =>
+            this.enrollmentHost.handleComplete({
+              ...context,
+              request,
+              registry: this.runtimeRpc.getDeviceRegistry()!,
+              service: this.enrollmentService
+            }),
+          onControlActive: (control, relayHostId) => this.sendHostInfoTo(control, relayHostId),
           ...createRelayNetworkRoutes()
         })
         void this.flushRevokeOutbox(broker)
@@ -91,6 +128,19 @@ export class DesktopRelayService {
       },
       onStatus: options.onStatus
     })
+    this.phoneDeps = {
+      requireMobileDevice: (deviceId) => this.requireMobileDevice(deviceId),
+      mobilePairingConnectionMode: (deviceId) =>
+        this.runtimeRpc.getDeviceRegistry()?.getMobilePairingConnectionMode(deviceId) ?? null,
+      setRelayDeviceBinding: (relayDeviceId, binding) =>
+        this.runtimeRpc.setRelayDeviceBinding(relayDeviceId, binding),
+      resolveRelayBindingDeviceId: (deviceId) =>
+        resolveRelayBindingDeviceId(this.runtimeRpc.getDeviceRegistry(), deviceId),
+      withTransientDemand: (key, operation) => this.withTransientDemand(key, operation),
+      requireActiveBroker: (waitMs, recover) => this.requireActiveBroker(waitMs, recover),
+      assertRelayHost: (context, broker) => assertRelayHostMatches(context, broker.hostId),
+      refreshDemand: () => this.refreshDemand()
+    }
   }
 
   start(): void {
@@ -148,90 +198,14 @@ export class DesktopRelayService {
     context: MobilePairingConnectionContext,
     params: PairingGetEndpointsParams
   ): Promise<PairingGetEndpointsResult> {
-    this.requireMobileDevice(context.deviceId)
-    if (
-      this.runtimeRpc.getDeviceRegistry()?.getMobilePairingConnectionMode(context.deviceId) ===
-      'local-only'
-    ) {
-      return { v: 1, relay: null }
-    }
-    return await this.withTransientDemand(`endpoints:${context.deviceId}`, async () => {
-      // A reconnecting control answers relay:null now; the phone asks again rather than block.
-      const broker = await this.requireActiveBroker(PHONE_REQUEST_READINESS_WAIT_MS, false).catch(
-        () => null
-      )
-      if (!broker?.endpoint) {
-        return { v: 1, relay: null }
-      }
-      this.assertRelayHost(context, broker)
-      const relayDeviceId = this.resolveRelayBindingDeviceId(context.deviceId)
-      const result: PairingGetEndpointsResult = { v: 1, relay: broker.endpoint }
-      if (params.installReqId) {
-        result.installStatus = await broker.credentialInstallStatus(
-          relayDeviceId,
-          params.installReqId
-        )
-      }
-      if (params.resumeConfirmReqId) {
-        if (
-          context.transport.transport !== 'relay' ||
-          context.transport.credentialKind !== 'resume' ||
-          // Its connection is another share's, whose credential this would renew instead.
-          context.transport.carrier
-        ) {
-          throw new Error('resume_confirmation_unavailable')
-        }
-        result.resumeConfirmation = await broker.confirmResume(
-          context.transport.basisConnId,
-          params.resumeConfirmReqId
-        )
-      }
-      return result
-    })
+    return await readRelayEndpoints(this.phoneDeps, context, params)
   }
 
   async provisionRelay(
     context: MobilePairingConnectionContext,
     params: PairingProvisionRelayParams
   ): Promise<DeviceCredentialInstalled> {
-    this.requireMobileDevice(context.deviceId)
-    if (
-      this.runtimeRpc.getDeviceRegistry()?.getMobilePairingConnectionMode(context.deviceId) ===
-      'local-only'
-    ) {
-      throw new Error('relay_disabled_for_device')
-    }
-    return await this.withTransientDemand(`provision:${context.deviceId}`, async () => {
-      const broker = await this.requireActiveBroker(PHONE_REQUEST_READINESS_WAIT_MS)
-      if (!broker.endpoint) {
-        throw new Error('relay_control_not_active')
-      }
-      this.assertRelayHost(context, broker)
-      const authorization = pairingAuthorizationForContext(context, broker.hostId)
-      if (!authorization) {
-        // Resume confirmation proves renewal, never either initial-install authorization mode.
-        throw new Error('relay_provision_authorization_unavailable')
-      }
-      const relayDeviceId = this.resolveRelayBindingDeviceId(context.deviceId)
-      if (
-        !(await this.runtimeRpc.setRelayDeviceBinding(relayDeviceId, {
-          relayHostId: broker.hostId,
-          relayDeviceId,
-          ownerIdentityKey: broker.ownerIdentityKey
-        }))
-      ) {
-        throw new Error('mobile_device_not_found')
-      }
-      this.refreshDemand()
-      return await broker.installCredential(relayDeviceId, params, authorization)
-    })
-  }
-
-  // Migrated mobile device-key rows inherit their parent token row's existing Relay credential family.
-  private resolveRelayBindingDeviceId(deviceId: string): string {
-    const registry = this.runtimeRpc.getDeviceRegistry()
-    const parent = registry?.getDevice(deviceId)?.forkedFrom
-    return parent && registry?.getDevice(parent)?.relayBinding ? parent : deviceId
+    return await provisionRelayDevice(this.phoneDeps, context, params)
   }
 
   demandStateChanged(): void {
@@ -244,7 +218,42 @@ export class DesktopRelayService {
     this.demandExpiryTimer = null
     clearInterval(this.livenessTimer ?? undefined)
     this.livenessTimer = null
+    this.stopListeningHostInfo()
     this.coordinator.stop()
+  }
+
+  private hostInfo(relayHostId: string): RelayHostInfoMessage {
+    const displayName = this.hostDisplayName.trim().slice(0, 64)
+    const status = this.enrollmentService.getStatus()
+    return {
+      type: 'host-info',
+      v: 1,
+      displayName: displayName.length > 0 ? displayName : relayHostId,
+      platform: process.platform.slice(0, 32),
+      appVersion: this.appVersion.slice(0, 128),
+      enrollEnabled: status.enabled && status.hasPassword
+    }
+  }
+
+  private sendHostInfoTo(control: RelayControlClient, relayHostId: string): void {
+    if (!this.selfHosted || !control.isLive()) {
+      return
+    }
+    try {
+      control.sendHostInfo(this.hostInfo(relayHostId))
+    } catch {
+      // Control closed before host-info could be sent.
+    }
+  }
+
+  private sendHostInfo(): void {
+    if (!this.selfHosted) {
+      return
+    }
+    const broker = this.coordinator.getActiveBroker()
+    if (broker instanceof RelaySessionBroker) {
+      broker.sendHostInfo(this.hostInfo(broker.hostId))
+    }
   }
 
   private async flushRevokeOutbox(broker: RelaySessionBroker): Promise<void> {
@@ -256,18 +265,6 @@ export class DesktopRelayService {
   private requireMobileDevice(deviceId: string): void {
     if (!this.runtimeRpc.isRelayClientDevice(deviceId)) {
       throw new Error('mobile_device_not_found')
-    }
-  }
-
-  private assertRelayHost(
-    context: MobilePairingConnectionContext,
-    broker: RelaySessionBroker
-  ): void {
-    if (
-      context.transport.transport === 'relay' &&
-      context.transport.relayHostId !== broker.hostId
-    ) {
-      throw new Error('stale_relay_connection')
     }
   }
 

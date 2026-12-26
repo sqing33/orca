@@ -33,6 +33,7 @@ import type {
 } from '../observability/relay-observability.js'
 import type { RelayJWKSet } from '../authentication/stale-if-error-jwks.js'
 import type { StickySlotSample } from '../database/sticky-slot-statements.js'
+import type { SelfHostedDirectoryOperations } from '../self-hosted/contracts.js'
 
 export type RelayAppEnv = {
   Variables: {
@@ -112,4 +113,5 @@ export type RelayAppOperations = {
     selectedRegion?: RelayRegion
     fallback: boolean
   }) => void
+  selfHostedDirectory?: SelfHostedDirectoryOperations
 }

@@ -5,6 +5,7 @@ import {
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { isDeviceManaged } from '../managed-policy/managed-policy-state'
+import { readSelfHostedRelayEnv } from '../../../shared/remote-runtime/relay/self-hosted-relay'
 
 export type OrcaCloudAuthConfig = {
   apiBaseUrl: string
@@ -44,6 +45,28 @@ export function getOrcaCloudAuthConfig(
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Packaged managed builds pin first-party endpoints so local env vars cannot spoof orca-cloud.
   const effectiveEnv: NodeJS.ProcessEnv = packaged && managed ? {} : env
+  const selfHosted = readSelfHostedRelayEnv(effectiveEnv)
+  if (selfHosted) {
+    const url = selfHosted.url
+    return {
+      configured: true,
+      config: {
+        apiBaseUrl: url,
+        authorizeEndpoint: endpoint(url, '/v1/desktop/auth/authorize'),
+        sessionEndpoint: endpoint(url, '/v1/desktop/auth/session'),
+        refreshEndpoint: endpoint(url, '/v1/desktop/auth/refresh'),
+        capabilitiesEndpoint: endpoint(url, '/v1/desktop/auth/capabilities'),
+        profileEndpoint: endpoint(url, '/v1/desktop/auth/profile'),
+        orgEndpoint: endpoint(url, '/v1/desktop/auth/org'),
+        logoutEndpoint: endpoint(url, '/v1/desktop/auth/logout'),
+        relayTokenEndpoint: endpoint(url, '/v1/desktop/auth/relay-token'),
+        connectorTokenEndpoint: endpoint(url, '/v1/desktop/auth/connector-token'),
+        relayDirectorUrl: url,
+        clientId: 'self-hosted',
+        scope: 'self-hosted'
+      }
+    }
+  }
   // Plain HTTP token endpoints are development-only.
   const allowLoopbackHttp = !packaged
   const cleanEndpointUrl = (value: string | undefined): string | null =>

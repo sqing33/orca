@@ -7,6 +7,7 @@ import {
 } from './mobile-pairing-protocol-limits'
 import { RuntimeHostDescriptorSchema } from '../host-status/runtime-host-descriptor'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { isCanonicalRelayOrigin } from './relay-origin'
 
 export const PAIRING_OFFER_VERSION = 2
 const PairingScopeSchema = lazyZodSchema(() => z.enum(['mobile', 'runtime']))
@@ -17,18 +18,11 @@ const MAX_INVITE_TTL_MS = 10 * 60 * 1000
 const INVITE_EXPIRY_CLOCK_SKEW_MS = 30 * 1000
 
 function isCanonicalHttpsOrigin(value: string): boolean {
-  if (
-    value.length > PAIRING_RELAY_URL_MAX_CHARACTERS ||
-    new TextEncoder().encode(value).length > PAIRING_RELAY_URL_MAX_CHARACTERS
-  ) {
-    return false
-  }
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'https:' && value === parsed.origin
-  } catch {
-    return false
-  }
+  return (
+    value.length <= PAIRING_RELAY_URL_MAX_CHARACTERS &&
+    new TextEncoder().encode(value).length <= PAIRING_RELAY_URL_MAX_CHARACTERS &&
+    isCanonicalRelayOrigin(value)
+  )
 }
 
 function isCanonicalBase64Key(value: string): boolean {
@@ -88,7 +82,7 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
     })
     .superRefine((offer, ctx) => {
       if (offer.relay && offer.scope === 'runtime') {
-        // Relay v1 supports mobile only; runtime offers would promise unsupported routing/credentials.
+        // Runtime Relay offers are only minted by self-hosted hosts; other runtime pairings stay direct.
         ctx.addIssue({
           code: 'custom',
           path: ['relay'],
