@@ -396,7 +396,16 @@ describe('self-hosted status page', () => {
             lastSeenAt: 2
           }
         ],
-        isHostOnline: () => true
+        isHostOnline: () => true,
+        listConnections: () => [
+          {
+            relayHostId: host.relayHostId,
+            connId: 'conn-1',
+            relayDeviceId: 'device-1',
+            credentialKind: 'resume',
+            connectedAt: 10
+          }
+        ]
       },
       runtimeCounts: () => ({
         totalConnections: 4,
@@ -417,9 +426,13 @@ describe('self-hosted status page', () => {
     expect(response.status).toBe(200)
     const body = (await response.json()) as {
       connections: { controls: number }
+      links: { relayHostId: string; relayDeviceId: string; credentialKind: string }[]
       hosts: { relayHostId: string; online: boolean; displayName: string }[]
     }
     expect(body.connections.controls).toBe(1)
+    expect(body.links).toMatchObject([
+      { relayHostId: host.relayHostId, relayDeviceId: 'device-1', credentialKind: 'resume' }
+    ])
     expect(body.hosts).toMatchObject([
       { relayHostId: host.relayHostId, displayName: 'Desk', online: true }
     ])

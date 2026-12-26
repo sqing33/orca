@@ -13,6 +13,7 @@ import { installProjectRuntimeGitRouter } from '../../workspaces/execution-host/
 import type { Store } from '../../persistence/loading-store/store'
 import { resolveDesktopAuthorizedPath } from '../filesystem/access/local-file-access-resolution'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { deriveRelayHostId } from '../../runtime/mobile-cloud-relay/director/relay-http-client'
 import type { StatsCollector } from '../../stats/collector'
 import { registerFilesystemHandlers } from '../filesystem/filesystem'
 import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generation/execution/commit-message-agent-environment'
@@ -229,7 +230,11 @@ export async function registerCoreHandlers(
       store,
       () => runtime.getConnectorCloud()?.knownAccount() ?? null,
       lifecycleOptions.hostInitialization,
-      (environmentId) => Boolean(runtime.remoteServerLayouts?.isPureClientOrFrozen(environmentId))
+      (environmentId) => Boolean(runtime.remoteServerLayouts?.isPureClientOrFrozen(environmentId)),
+      () => {
+        const publicKey = runtime.botShareDevices?.getE2EEPublicKey()
+        return publicKey ? deriveRelayHostId(Buffer.from(publicKey, 'base64')) : null
+      }
     )
     if (process.platform === 'win32' || canCreateWslHostService()) {
       const [{ registerWslMoveWiring }, { registerLazyWslDriveProjectHandlers }] =

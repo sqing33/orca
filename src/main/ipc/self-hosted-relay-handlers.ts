@@ -81,7 +81,10 @@ function enrollmentMessage(code: string): string {
   }
 }
 
-export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): void {
+export function registerSelfHostedRelayHandlers(
+  getUserDataPath: () => string,
+  getOwnRelayHostId: () => string | null = () => null
+): void {
   initSelfHostedRelayConfigStore(getUserDataPath())
   const currentStatus = (): SelfHostedRelayStatus => {
     const config = getActiveSelfHostedRelayConfig()
@@ -161,7 +164,14 @@ export function registerSelfHostedRelayHandlers(getUserDataPath: () => string): 
     }
     try {
       const directory = await listSelfHostedHosts(config)
-      return { available: true, ...directory }
+      const ownHostId = getOwnRelayHostId()
+      return {
+        available: true,
+        ...directory,
+        hosts: ownHostId
+          ? directory.hosts.filter((host) => host.relayHostId !== ownHostId)
+          : directory.hosts
+      }
     } catch (error) {
       return {
         available: true,

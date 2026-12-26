@@ -6,7 +6,10 @@ import type { SelfHostedDirectoryOperations } from './contracts.js'
 import type { SelfHostedAuth } from './token-signer.js'
 
 type SelfHostedStatusOperations = {
-  selfHostedDirectory: Pick<SelfHostedDirectoryOperations, 'listHosts' | 'isHostOnline'>
+  selfHostedDirectory: Pick<
+    SelfHostedDirectoryOperations,
+    'listHosts' | 'isHostOnline' | 'listConnections'
+  >
   runtimeCounts?: () => RelayRuntimeCounts
 }
 
@@ -31,6 +34,21 @@ table { width: 100%; border-collapse: collapse; background: #fff; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid #e2e2e2; }
 th { font-weight: 600; background: #fafafa; }
 .online { color: #15803d; } .offline { color: #888; }
+.topology { display: flex; flex-direction: column; align-items: center; gap: 18px; margin: 8px 0 20px; }
+.topology-row { position: relative; display: grid; grid-template-columns: 220px 280px; align-items: center; gap: 120px; }
+.topology-hosts { display: flex; flex-direction: column; gap: 10px; }
+.topology-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.topology-lines path { fill: none; stroke-linecap: round; }
+.topology-lines .link-base { stroke: #c7d2fe; stroke-width: 3; }
+.topology-lines .link-flow { stroke: #6366f1; stroke-width: 2; stroke-dasharray: 4 10; animation: flowdash 1.2s linear infinite; }
+.topology-lines circle { fill: #22c55e; }
+@keyframes flowdash { to { stroke-dashoffset: -14; } }
+.node { background: #fff; border: 1px solid #d8dbea; border-radius: 8px; padding: 8px 12px; box-shadow: 0 1px 2px rgba(20,20,50,.05); }
+.node b { display: block; font-size: 14px; }
+.node small { display: block; color: #777; font-size: 11px; }
+.node.phone { border-color: #b8c4ff; background: #eef2ff; }
+.node.host { border-color: #b7e4c7; background: #f0fdf4; }
+.topology-empty { color: #666; }
 #error { color: #b91c1c; }
 </style>
 </head>
@@ -48,9 +66,11 @@ th { font-weight: 600; background: #fafafa; }
     <p id="summary" class="muted"></p>
     <h2>连接概览</h2>
     <div id="cards" class="cards"></div>
-    <h2>主机</h2>
+    <h2>手机连接拓扑</h2>
+    <div id="topology" class="topology"></div>
+    <h2>设备</h2>
     <table>
-      <thead><tr><th>主机</th><th>ID</th><th>平台</th><th>版本</th><th>状态</th><th>允许加入</th><th>最后在线</th></tr></thead>
+      <thead><tr><th>设备</th><th>ID</th><th>平台</th><th>版本</th><th>状态</th><th>允许加入</th><th>最后在线</th></tr></thead>
       <tbody id="hosts"></tbody>
     </table>
   </section>
@@ -58,20 +78,85 @@ th { font-weight: 600; background: #fafafa; }
 <script>
 const $ = (id) => document.getElementById(id)
 const cards = [
-  ['controls', '控制连接'], ['splices', '数据连接'], ['pendingSplices', '待配对'],
+  ['phoneConnections', '手机连接'], ['controls', '控制连接'], ['splices', '数据连接'], ['pendingSplices', '待配对'],
   ['preAuthConnections', '预认证连接'], ['totalConnections', '累计连接'], ['queuedBytes', '排队字节']
 ]
 function reveal(visible) { $('status').hidden = !visible; $('error').hidden = visible }
 function showError(message) { $('error').textContent = message; reveal(false) }
 function text(tag, value) { const node = document.createElement(tag); node.textContent = String(value ?? ''); return node }
 function time(ms) { return typeof ms === 'number' ? new Date(ms).toLocaleString() : '-' }
+function phoneGroups(links) {
+  const groups = new Map()
+  for (const link of links) {
+    const id = link.relayDeviceId || link.connId
+    let group = groups.get(id)
+    if (!group) { group = { id, links: [], hosts: new Map() }; groups.set(id, group) }
+    group.links.push(link)
+    group.hosts.set(link.relayHostId, (group.hosts.get(link.relayHostId) || 0) + 1)
+  }
+  return [...groups.values()]
+}
+function drawTopology() {
+  for (const row of $('topology').querySelectorAll('.topology-row')) {
+    const svg = row.querySelector('svg.topology-lines')
+    const phone = row.querySelector('.node.phone')
+    const hosts = row.querySelectorAll('.node.host')
+    if (!svg || !phone || !hosts.length) continue
+    const box = row.getBoundingClientRect()
+    svg.setAttribute('viewBox', '0 0 ' + box.width + ' ' + box.height)
+    const p = phone.getBoundingClientRect()
+    const x1 = p.right - box.left
+    const y1 = p.top + p.height / 2 - box.top
+    const bases = svg.querySelectorAll('.link-base')
+    const flows = svg.querySelectorAll('.link-flow')
+    const dots = svg.querySelectorAll('circle')
+    hosts.forEach((host, i) => {
+      const h = host.getBoundingClientRect()
+      const x2 = h.left - box.left
+      const y2 = h.top + h.height / 2 - box.top
+      const bend = Math.max(40, (x2 - x1) / 2)
+      const d = 'M ' + x1 + ' ' + y1 + ' C ' + (x1 + bend) + ' ' + y1 + ', ' + (x2 - bend) + ' ' + y2 + ', ' + x2 + ' ' + y2
+      bases[i].setAttribute('d', d)
+      flows[i].setAttribute('d', d)
+      const motion = dots[i].querySelector('animateMotion')
+      if (motion) motion.setAttribute('path', d)
+    })
+  }
+}
 function render(data) {
   $('summary').textContent = data.relay.publicUrl + ' · ' + data.relay.role + ' · ' + time(data.generatedAt)
   $('cards').replaceChildren()
   for (const [key, label] of cards) {
     const card = document.createElement('div'); card.className = 'card'
-    card.append(text('span', label), text('b', data.connections ? data.connections[key] : '-'))
+    const value = key === 'phoneConnections' ? (data.links || []).length : (data.connections ? data.connections[key] : '-')
+    card.append(text('span', label), text('b', value))
     $('cards').append(card)
+  }
+  $('topology').replaceChildren()
+  const links = data.links || []
+  const groups = phoneGroups(links)
+  if (groups.length === 0) {
+    const empty = text('p', '当前没有手机连接。'); empty.className = 'topology-empty'; $('topology').append(empty)
+  }
+  for (const [index, group] of groups.entries()) {
+    const first = group.links[0]
+    const row = document.createElement('div'); row.className = 'topology-row'
+    const phone = document.createElement('div'); phone.className = 'node phone'
+    phone.append(text('b', '手机 ' + (index + 1) + (group.links.length > 1 ? ' · ' + group.links.length + ' 条连接' : '')),
+      text('small', group.id.slice(0, 8) + (first.credentialKind === 'invite' ? ' · 新设备' : ' · 已配对')))
+    const destinations = document.createElement('div'); destinations.className = 'topology-hosts'
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'topology-lines')
+    for (const [hostId, count] of group.hosts.entries()) {
+      const host = document.createElement('div'); host.className = 'node host'
+      const target = (data.hosts || []).find((h) => h.relayHostId === hostId)
+      host.append(text('b', target ? target.displayName || target.relayHostId : hostId), text('small', hostId + (count > 1 ? ' · ' + count + ' 条连接' : '')))
+      destinations.append(host)
+      for (const cls of ['link-base', 'link-flow']) { const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('class', cls); svg.append(path) }
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); dot.setAttribute('r', '4')
+      const motion = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion'); motion.setAttribute('dur', '1.8s'); motion.setAttribute('repeatCount', 'indefinite')
+      dot.append(motion); svg.append(dot)
+    }
+    row.append(svg, phone, destinations); $('topology').append(row)
   }
   $('hosts').replaceChildren()
   for (const host of data.hosts) {
@@ -81,7 +166,16 @@ function render(data) {
     row.append(text('td', time(host.lastSeenAt)))
     $('hosts').append(row)
   }
+  for (const [index, group] of groups.entries()) {
+    const first = group.links[0]
+    const row = document.createElement('tr'); row.className = 'phone-row'
+    row.append(text('td', '手机 ' + (index + 1) + (group.links.length > 1 ? '（' + group.links.length + ' 条连接）' : '')), text('td', group.id))
+    row.append(text('td', '-'), text('td', '-'), text('td', '已连接 · ' + (first.credentialKind === 'invite' ? '新设备' : '已配对')))
+    row.append(text('td', '-'), text('td', time(first.connectedAt)))
+    $('hosts').append(row)
+  }
   reveal(true)
+  drawTopology()
 }
 async function load(token) {
   try {
@@ -92,6 +186,7 @@ async function load(token) {
   } catch (error) { showError('加载失败') }
 }
 $('login').addEventListener('submit', (event) => { event.preventDefault(); load($('key').value) })
+window.addEventListener('resize', drawTopology)
 if (sessionStorage.getItem('orcaRelayAccessKey')) load(sessionStorage.getItem('orcaRelayAccessKey'))
 </script>
 </body>
@@ -126,10 +221,12 @@ export function registerSelfHostedStatusPage<E extends Env>(
       lastSeenAt: host.lastSeenAt
     }))
     const counts: RelayRuntimeCounts | null = operations.runtimeCounts?.() ?? null
+    const links = operations.selfHostedDirectory.listConnections?.() ?? []
     return context.json({
       v: 1,
       relay: { publicUrl: config.publicUrl, cellUrl: config.cellUrl, role: config.role, uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000) },
       connections: counts,
+      links,
       hosts,
       generatedAt: Date.now()
     })

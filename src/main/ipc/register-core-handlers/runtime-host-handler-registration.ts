@@ -11,9 +11,10 @@ export async function registerRuntimeHostHandlers(
   store: Store,
   readDesktopConnectorAccount: () => string | null,
   hostInitialization?: Promise<void>,
-  shouldSkipRemoteLayoutFrame?: (environmentId: string) => boolean
+  shouldSkipRemoteLayoutFrame?: (environmentId: string) => boolean,
+  getOwnRelayHostId?: () => string | null
 ): Promise<void> {
-  registerSelfHostedRelayHandlers(() => app.getPath('userData'))
+  registerSelfHostedRelayHandlers(() => app.getPath('userData'), getOwnRelayHostId)
   const tasks: Promise<void>[] = [
     registerRuntimeEnvironmentHandlers(
       store,

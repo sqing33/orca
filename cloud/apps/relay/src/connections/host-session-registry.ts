@@ -34,7 +34,8 @@ import type { HostDirectoryStore } from '../directory/host-directory-store.js'
 import {
   RelayEnrollmentError,
   sanitizeClientName,
-  type EnrollmentIdentity
+  type EnrollmentIdentity,
+  type SelfHostedConnectionDetail
 } from '../self-hosted/contracts.js'
 import type { AssignmentLeaseClass } from '../assignment/assignment-lease.js'
 import type { AssignmentLeaseShadow } from '../assignment/assignment-lease-shadow.js'
@@ -97,6 +98,8 @@ const CONTROL_ACTIVITY_LEASE_MS =
 // Past the 135-150 s liveness close, so a host that wakes briefly then sleeps never gets a move.
 export const IDLE_REHOME_MIN_CONTROL_AGE_MS = 180_000
 
+type ActiveConnectionInfo = Omit<SelfHostedConnectionDetail, 'relayHostId'>
+
 export type HostSession = {
   identity: RelayTokenClaims
   readonly relayHostId: string
@@ -125,6 +128,7 @@ export type HostSession = {
   activityRenewalCompletedAttempt: number
   activeConnIds: Set<string>
   activeSplices: Map<string, (code?: number, reason?: string) => void>
+  activeConnectionInfo: Map<string, ActiveConnectionInfo>
   pendingConns: Map<string, PendingConnection>
   // Capture before teardown drains maps or control-close logs report zero destroyed work.
   closingCounts: { splices: number; pending: number } | null
@@ -1318,6 +1322,7 @@ export class HostSessionRegistry {
       onClose: () => {
         session.activeConnIds.delete(connId)
         session.activeSplices.delete(connId)
+        session.activeConnectionInfo.delete(connId)
         this.closeBasis(pending, connId)
         if (spliceActivityId) this.releaseActivityBestEffort(identity, spliceActivityId)
         if (pending.credentialActivityId) {
@@ -1343,6 +1348,12 @@ export class HostSessionRegistry {
       }
     })
     session.activeSplices.set(connId, close)
+    session.activeConnectionInfo.set(connId, {
+      connId,
+      relayDeviceId: pending.reservation.relayDeviceId,
+      credentialKind: pending.reservation.credentialKind,
+      connectedAt: this.now()
+    })
     if (pending.client.readyState !== pending.client.OPEN || socket.readyState !== socket.OPEN) {
       close()
       return false
@@ -1570,6 +1581,16 @@ export class HostSessionRegistry {
       pendingSplices += session.pendingConns.size
     }
     return { controls, splices, pendingSplices }
+  }
+
+  connectionDetails(): SelfHostedConnectionDetail[] {
+    const details: SelfHostedConnectionDetail[] = []
+    for (const session of this.sessions.values()) {
+      for (const connection of session.activeConnectionInfo.values()) {
+        details.push({ relayHostId: session.relayHostId, ...connection })
+      }
+    }
+    return details
   }
 
   drain(graceMs: number, options: { paceWindowMs?: number } = {}): void {
@@ -2093,6 +2114,7 @@ export class HostSessionRegistry {
       activityRenewalCompletedAttempt: 0,
       activeConnIds: new Set(),
       activeSplices: new Map(),
+      activeConnectionInfo: new Map(),
       pendingConns: new Map(),
       closingCounts: null,
       regionalDrainAttemptId: null,

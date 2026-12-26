@@ -247,6 +247,7 @@ export function createRelayServer(
       ? {
           selfHostedDirectory: {
             listHosts: (userId) => directoryStore.listHosts(userId),
+            listConnections: () => sessions.connectionDetails(),
             getHost: (userId, relayHostId) => directoryStore.getHost(userId, relayHostId),
             isHostOnline: (input) =>
               sessions.hasActiveControl({ userId: input.userId, relayHostId: input.relayHostId }),

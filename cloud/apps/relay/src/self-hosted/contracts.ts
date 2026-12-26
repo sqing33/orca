@@ -8,6 +8,14 @@ import type { HostDirectoryRow } from '../directory/host-directory-store.js'
 
 export type EnrollmentIdentity = { userId: string; relayHostId: string }
 
+export type SelfHostedConnectionDetail = {
+  relayHostId: string
+  connId: string
+  relayDeviceId: string
+  credentialKind: 'invite' | 'resume'
+  connectedAt: number
+}
+
 export type EnrollmentErrorCode =
   | 'host_unavailable'
   | 'enrollment_unsupported'
@@ -52,6 +60,7 @@ export type SelfHostedDirectoryOperations = {
     input: EnrollmentIdentity,
     relayDeviceId: string
   ): Promise<{ inviteToken: string; expiresAt: number }>
+  listConnections?: () => SelfHostedConnectionDetail[]
 }
 
 export function canonicalBase64Bytes(value: unknown, byteLength: number): Buffer | null {
