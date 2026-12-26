@@ -20,6 +20,8 @@ export const PRESET_MCODE_PROVIDER_ID_PREFIX = 'custom_provider:orca-preset-'
 
 const PROVIDER_KEY_PREFIX = 'orca-preset-'
 const SHARED_STORE_PARTS = ['sqlite', 'sessions'] as const
+// A junction needs no symlink privilege on Windows and is what Orca creates there.
+const DIRECTORY_LINK_TYPE: 'junction' | 'dir' = process.platform === 'win32' ? 'junction' : 'dir'
 const MIGRATION_RECEIPT = join('v2', 'migration', 'layout-receipt.json')
 
 export type PresetMcodeProvider = {
@@ -121,9 +123,10 @@ async function shareDesktopStore(dataDir: string, desktopDir: string): Promise<v
   // Probe first: a platform that cannot link would otherwise lose this directory's own store.
   const probe = join(v2, '.orca-share-probe')
   try {
-    await symlink(desktopDir, probe)
+    await symlink(desktopDir, probe, DIRECTORY_LINK_TYPE)
     await rm(probe)
-  } catch {
+  } catch (error) {
+    console.warn('[preset-providers] MiniMax Code session store link is unavailable', error)
     return
   }
   for (const part of SHARED_STORE_PARTS) {
@@ -145,7 +148,7 @@ async function shareDesktopStore(dataDir: string, desktopDir: string): Promise<v
       }
       await rename(link, kept)
     }
-    await symlink(target, link)
+    await symlink(target, link, DIRECTORY_LINK_TYPE)
   }
   // The store records its own identity; a copy says this directory already migrated it.
   const receipt = await readFile(join(desktopDir, MIGRATION_RECEIPT), 'utf8').catch(() => null)
@@ -187,7 +190,9 @@ export async function preparePresetMcodeOverlay(desktopDir: string): Promise<Pre
     return { dataDir: undefined, stamp: JSON.stringify({}), providers }
   }
   await mkdir(dataDir, { recursive: true, mode: 0o700 })
-  await shareDesktopStore(dataDir, desktopDir).catch(() => undefined)
+  await shareDesktopStore(dataDir, desktopDir).catch((error) => {
+    console.warn('[preset-providers] Could not share the MiniMax Code session store', error)
+  })
   // The app-server owns derived fields in this copy; the desktop config stays the source for native rows.
   const readConfig = (text: string | null): unknown => {
     try {

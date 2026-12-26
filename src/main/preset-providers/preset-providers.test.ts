@@ -194,7 +194,9 @@ it('writes preset rows over a copy of the desktop config without touching the de
     options: { baseURL: 'https://relay.example/v1', apiKey: 'sk-secret-value' },
     models: { 'model-1': { limit: { context: 128000 } } }
   })
-  expect((await stat(join(dataDir, 'config.yaml'))).mode & 0o777).toBe(0o600)
+  if (process.platform !== 'win32') {
+    expect((await stat(join(dataDir, 'config.yaml'))).mode & 0o777).toBe(0o600)
+  }
   expect(await readFile(join(desktop, 'config.yaml'), 'utf8')).toBe(desktopConfig)
   expect(await readlink(join(dataDir, 'v2', 'sessions'))).toBe(join(desktop, 'v2', 'sessions'))
   expect(await readFile(join(dataDir, 'v2', 'migration', 'layout-receipt.json'), 'utf8')).toBe(
