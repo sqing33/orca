@@ -67,6 +67,9 @@ export async function attachOrcadRuntimeServices(args: {
   installHostPRCache(store, runtime)
   const { installOrcadEmulatorBridge } = await import('./orcad-emulator-bridge')
   installOrcadEmulatorBridge(runtime, registerCleanup)
+  const { initSelfHostedRelayConfigStore } =
+    await import('../../runtime/mobile-cloud-relay/self-hosted-relay-config-store')
+  initSelfHostedRelayConfigStore(userDataPath)
   const relay = await installOrcadRelayAndAccount(runtime, registerCleanup)
   const { configureSharedCloudServices } = await import('../../backend/shared-runtime-construction')
   configureSharedCloudServices(runtime, {
