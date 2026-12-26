@@ -4,7 +4,10 @@ useDefault = true
 [[allowlists]]
 description = "Explicit Relay test signing key"
 regexTarget = "secret"
-regexes = ['''^test-assignment-key-with-at-least-32-bytes$''']
+regexes = [
+  '''^test-assignment-key-with-at-least-32-bytes$''',
+  '''^assignment-signing-key-0123456789abcdef$'''
+]
 
 # Fixture lease holders use owner/repo/run_id, which the generic key rule mistakes for a secret.
 [[allowlists]]

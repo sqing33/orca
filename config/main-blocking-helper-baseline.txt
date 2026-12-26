@@ -590,7 +590,7 @@
 1 src/main/ipc/runtime-environments/managed-orcad/orcad-runtime-lifecycle-handlers.ts
 1 src/main/ipc/runtime-environments/managed-orcad/runtime-environment-recipe-vm-wake.ts
 1 src/main/ipc/runtime-environments/mobile-relay/runtime-environment-mobile-relay-hosts.ts
-1 src/main/ipc/runtime-environments/runtime-environments.ts
+2 src/main/ipc/runtime-environments/runtime-environments.ts # +1: registerRuntimeEnvironmentConnectivityHandlers reaches the enrolled-device key store at startup
 1 src/main/ipc/settings/lazy-settings-import-and-app-icon-ipc.ts # app-icon charge moved from settings.ts; the module imports on first invoke, so existsSync never runs at boot
 2 src/main/ipc/settings/settings.ts
 3 src/main/ipc/shell/shell.ts
@@ -1451,3 +1451,14 @@
 10 src/shared/shell/command-resolution/node-cli-command-resolution.ts
 1 src/shared/shell/command-resolution/nvm-version-directories.ts
 1 src/shared/shell/launch/startup-command-staging.ts
+1 src/main/ipc/register-core-handlers/runtime-host-handler-registration.ts # self-hosted enrollment signer registration; one-shot key store load
+7 src/main/ipc/runtime-environments/connections/runtime-environment-relay-link-entry-store.ts # cached link credential store; one-shot read, persisted writes
+5 src/main/ipc/runtime-environments/connections/runtime-environment-relay-link.ts # relay credential lookup/save for self-hosted enrollment
+1 src/main/ipc/runtime-environments/connections/runtime-environment-request-connections.ts # passes controlLinkOptions for self-hosted relay
+1 src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts # registers enrolled-device key signer at startup
+1 src/main/ipc/runtime-environments/pairing/runtime-environment-relay-verification.ts # relayCredentialStoreFor for self-hosted relay pairing
+1 src/main/ipc/runtime-environments/relayed-wsl/relayed-wsl-host-connection.ts # relayedHostLinkOptions reads cached relay link store
+8 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
+10 src/main/runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store.ts # one-shot cached read + secure json write helpers
+2 src/main/runtime/mobile-cloud-relay/enrollment/enrollment-password-store.ts # one-shot read + secure json write helpers
+2 src/main/runtime/mobile-cloud-relay/enrollment/relay-enrollment-client.ts # create/delete enrolled device key after enrollment

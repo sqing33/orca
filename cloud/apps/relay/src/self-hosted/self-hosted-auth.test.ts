@@ -26,7 +26,7 @@ function selfHostedConfig(jwkFile: string): RelayConfig {
     ORCA_RELAY_SELF_HOSTED_AUTH: 'true',
     ORCA_RELAY_SELF_HOSTED_GROUP_SECRET: SECRET,
     ORCA_RELAY_SELF_HOSTED_JWK_FILE: jwkFile,
-    ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'assignment-signing-key-0123456789abcdef',
+    ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'test-assignment-key-with-at-least-32-bytes',
     ORCA_RELAY_DATA_DIR: join(jwkFile, '..')
   })
 }
@@ -86,7 +86,7 @@ describe('self-hosted relay auth', () => {
       ORCA_RELAY_SELF_HOSTED_AUTH: 'true',
       ORCA_RELAY_SELF_HOSTED_GROUP_SECRET_FILE: secretFile,
       ORCA_RELAY_SELF_HOSTED_JWK_FILE: join(dir, 'auth', 'jwk.json'),
-      ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'assignment-signing-key-0123456789abcdef',
+      ORCA_RELAY_ASSIGNMENT_SIGNING_KEY: 'test-assignment-key-with-at-least-32-bytes',
       ORCA_RELAY_DATA_DIR: dir
     })
     expect(config.selfHostedAuth?.groupSecret).toBe(SECRET)

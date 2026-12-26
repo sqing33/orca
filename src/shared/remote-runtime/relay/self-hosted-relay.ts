@@ -26,12 +26,14 @@ function isCanonicalOrigin(value: string): boolean {
   }
 }
 
-export function selfHostedRelayEnabled(env: NodeJS.ProcessEnv = processEnv()): boolean {
+type SelfHostedRelayEnv = Readonly<Record<string, string | undefined>>
+
+export function selfHostedRelayEnabled(env: SelfHostedRelayEnv = processEnv()): boolean {
   return env?.ORCA_SELF_HOSTED_RELAY?.trim() === '1'
 }
 
 export function readSelfHostedRelayEnv(
-  env: NodeJS.ProcessEnv = processEnv()
+  env: SelfHostedRelayEnv = processEnv()
 ): SelfHostedRelayConfig | null {
   if (!env || env.ORCA_SELF_HOSTED_RELAY?.trim() !== '1') {
     return null
@@ -54,6 +56,6 @@ export function readSelfHostedRelayEnv(
   }
 }
 
-function processEnv(): NodeJS.ProcessEnv {
+function processEnv(): SelfHostedRelayEnv {
   return typeof process === 'undefined' ? {} : process.env
 }
