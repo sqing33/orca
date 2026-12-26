@@ -33,6 +33,7 @@ import { RelayDemandLedger } from './demand/relay-demand-ledger'
 import { createRelayRegionPreferenceReader } from './region-selection/relay-region-preference-reader'
 import { createRelayNetworkRoutes } from './relay-network-routes'
 import { selfHostedRelayEnabled } from '../../../shared/remote-runtime/relay/self-hosted-relay'
+import { hostDeviceLabels } from './desktop-relay-device-labels'
 import type { RelayControlClient } from './control-channel/relay-control-client'
 import type { RelayHostInfoMessage } from './control-channel/relay-control-protocol'
 import { RelayEnrollmentHost } from './enrollment/relay-enrollment-host'
@@ -233,7 +234,8 @@ export class DesktopRelayService {
       displayName: displayName.length > 0 ? displayName : relayHostId,
       platform: process.platform.slice(0, 32),
       appVersion: this.appVersion.slice(0, 128),
-      enrollEnabled: status.enabled && status.hasPassword
+      enrollEnabled: status.enabled && status.hasPassword,
+      deviceLabels: hostDeviceLabels(this.runtimeRpc.getDeviceRegistry()?.listDevices() ?? [])
     }
   }
 

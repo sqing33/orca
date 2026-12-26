@@ -234,7 +234,11 @@ export const HostInfoSchema = z
     displayName: z.string().min(1).max(64),
     platform: z.string().min(1).max(32).optional(),
     appVersion: z.string().min(1).max(128).optional(),
-    enrollEnabled: z.boolean()
+    enrollEnabled: z.boolean(),
+    deviceLabels: z
+      .array(z.object({ relayDeviceId: OpaqueIdSchema, label: z.string().min(1).max(64) }))
+      .max(256)
+      .optional()
   })
   .strict()
 

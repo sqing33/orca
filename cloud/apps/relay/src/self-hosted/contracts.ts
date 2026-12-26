@@ -14,6 +14,7 @@ export type SelfHostedConnectionDetail = {
   relayDeviceId: string
   credentialKind: 'invite' | 'resume'
   connectedAt: number
+  deviceLabel?: string
 }
 
 export type EnrollmentErrorCode =

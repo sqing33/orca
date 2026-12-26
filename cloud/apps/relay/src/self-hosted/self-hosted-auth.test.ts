@@ -403,7 +403,8 @@ describe('self-hosted status page', () => {
             connId: 'conn-1',
             relayDeviceId: 'device-1',
             credentialKind: 'resume',
-            connectedAt: 10
+            connectedAt: 10,
+            deviceLabel: 'Laptop'
           }
         ]
       },
@@ -431,7 +432,12 @@ describe('self-hosted status page', () => {
     }
     expect(body.connections.controls).toBe(1)
     expect(body.links).toMatchObject([
-      { relayHostId: host.relayHostId, relayDeviceId: 'device-1', credentialKind: 'resume' }
+      {
+        relayHostId: host.relayHostId,
+        relayDeviceId: 'device-1',
+        credentialKind: 'resume',
+        deviceLabel: 'Laptop'
+      }
     ])
     expect(body.hosts).toMatchObject([
       { relayHostId: host.relayHostId, displayName: 'Desk', online: true }

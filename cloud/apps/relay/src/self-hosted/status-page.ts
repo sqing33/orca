@@ -89,8 +89,11 @@ function phoneGroups(links) {
   const groups = new Map()
   for (const link of links) {
     const id = link.relayDeviceId || link.connId
-    let group = groups.get(id)
-    if (!group) { group = { id, links: [], hosts: new Map() }; groups.set(id, group) }
+    const label = link.deviceLabel || ''
+    const key = label ? 'label:' + label : 'id:' + id
+    let group = groups.get(key)
+    if (!group) { group = { id, label, deviceIds: new Set(), links: [], hosts: new Map() }; groups.set(key, group) }
+    group.deviceIds.add(id)
     group.links.push(link)
     group.hosts.set(link.relayHostId, (group.hosts.get(link.relayHostId) || 0) + 1)
   }
@@ -142,8 +145,8 @@ function render(data) {
     const first = group.links[0]
     const row = document.createElement('div'); row.className = 'topology-row'
     const phone = document.createElement('div'); phone.className = 'node phone'
-    phone.append(text('b', '手机 ' + (index + 1) + (group.links.length > 1 ? ' · ' + group.links.length + ' 条连接' : '')),
-      text('small', group.id.slice(0, 8) + (first.credentialKind === 'invite' ? ' · 新设备' : ' · 已配对')))
+    phone.append(text('b', (group.label || '手机 ' + (index + 1)) + (group.links.length > 1 ? ' · ' + group.links.length + ' 条连接' : '')),
+      text('small', (group.label && group.deviceIds.size > 1 ? group.deviceIds.size + ' 个设备凭据' : group.id.slice(0, 8)) + (first.credentialKind === 'invite' ? ' · 新设备' : ' · 已配对')))
     const destinations = document.createElement('div'); destinations.className = 'topology-hosts'
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'topology-lines')
     for (const [hostId, count] of group.hosts.entries()) {
@@ -169,7 +172,7 @@ function render(data) {
   for (const [index, group] of groups.entries()) {
     const first = group.links[0]
     const row = document.createElement('tr'); row.className = 'phone-row'
-    row.append(text('td', '手机 ' + (index + 1) + (group.links.length > 1 ? '（' + group.links.length + ' 条连接）' : '')), text('td', group.id))
+    row.append(text('td', (group.label || '手机 ' + (index + 1)) + (group.links.length > 1 ? '（' + group.links.length + ' 条连接）' : '')), text('td', group.deviceIds.size > 1 ? [...group.deviceIds].join(', ') : group.id))
     row.append(text('td', '-'), text('td', '-'), text('td', '已连接 · ' + (first.credentialKind === 'invite' ? '新设备' : '已配对')))
     row.append(text('td', '-'), text('td', time(first.connectedAt)))
     $('hosts').append(row)

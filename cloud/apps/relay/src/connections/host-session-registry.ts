@@ -129,6 +129,7 @@ export type HostSession = {
   activeConnIds: Set<string>
   activeSplices: Map<string, (code?: number, reason?: string) => void>
   activeConnectionInfo: Map<string, ActiveConnectionInfo>
+  deviceLabels: Map<string, string>
   pendingConns: Map<string, PendingConnection>
   // Capture before teardown drains maps or control-close logs report zero destroyed work.
   closingCounts: { splices: number; pending: number } | null
@@ -1587,7 +1588,12 @@ export class HostSessionRegistry {
     const details: SelfHostedConnectionDetail[] = []
     for (const session of this.sessions.values()) {
       for (const connection of session.activeConnectionInfo.values()) {
-        details.push({ relayHostId: session.relayHostId, ...connection })
+        const deviceLabel = session.deviceLabels.get(connection.relayDeviceId)
+        details.push({
+          relayHostId: session.relayHostId,
+          ...connection,
+          ...(deviceLabel ? { deviceLabel } : {})
+        })
       }
     }
     return details
@@ -2115,6 +2121,7 @@ export class HostSessionRegistry {
       activeConnIds: new Set(),
       activeSplices: new Map(),
       activeConnectionInfo: new Map(),
+      deviceLabels: new Map(),
       pendingConns: new Map(),
       closingCounts: null,
       regionalDrainAttemptId: null,
@@ -2699,6 +2706,9 @@ export class HostSessionRegistry {
         if (session.state !== 'active') throw new Error('authorization_expired')
         // HostInfoSchema keeps the type discriminator that payload() strips for the other control schemas.
         const request = HostInfoSchema.parse(JSON.parse(raw.toString()))
+        session.deviceLabels = new Map(
+          (request.deviceLabels ?? []).map((entry) => [entry.relayDeviceId, entry.label])
+        )
         if (this.directoryStore) {
           // Host info can arrive before the activation's directory insert commits.
           await this.directorySeenWrites.get(this.key(identity.userId, identity.relayHostId))
