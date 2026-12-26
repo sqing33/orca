@@ -47,7 +47,7 @@ function requestSource(context: Context): string {
   return first && first.length > 0 ? first : 'unknown'
 }
 
-function requireRelayAccessKey(context: Context, auth: SelfHostedAuth): Response | null {
+export function requireRelayAccessKey(context: Context, auth: SelfHostedAuth): Response | null {
   if (!allowRequest(`token:${requestSource(context)}`)) {
     context.header('Retry-After', '5')
     return context.json({ error: 'rate_limited' }, 429)

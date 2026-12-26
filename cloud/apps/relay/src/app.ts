@@ -32,6 +32,7 @@ import { registerRuntimeStatusRoute } from './routes/runtime-status-route.js'
 import { createSelfHostedAuth } from './self-hosted/token-signer.js'
 import { registerSelfHostedAuthRoutes } from './self-hosted/auth-routes.js'
 import { registerSelfHostedDirectoryRoutes } from './self-hosted/directory-routes.js'
+import { registerSelfHostedStatusPage } from './self-hosted/status-page.js'
 
 export function createRelayApp(
   config: RelayConfig,
@@ -82,6 +83,10 @@ export function createRelayApp(
         operations.selfHostedDirectory,
         operations.relayJwks
       )
+      registerSelfHostedStatusPage(app, config, selfHostedAuth, {
+        selfHostedDirectory: operations.selfHostedDirectory,
+        runtimeCounts: operations.runtimeCounts
+      })
     }
   }
   registerReadinessRoutes(app, config, operations)

@@ -15,6 +15,7 @@ import { openInMemoryRelayDatabase } from '../database/database.js'
 import { HostDirectoryStore } from '../directory/host-directory-store.js'
 import { RelayEnrollmentError, hostIdFromPublicKey } from './contracts.js'
 import { registerSelfHostedDirectoryRoutes } from './directory-routes.js'
+import { registerSelfHostedStatusPage } from './status-page.js'
 
 const SECRET = 'relay-access-key-0123456789abcdef0123456789abcdef'
 const PUBLIC_ORIGIN = 'https://relay.example.test'
@@ -369,5 +370,58 @@ describe('host proof identity', () => {
     const publicKey = Buffer.alloc(32, 9)
     const id = createHash('sha256').update(publicKey).digest('base64url').slice(0, 16)
     expect(hostIdFromPublicKey(publicKey)).toBe(id)
+  })
+})
+
+describe('self-hosted status page', () => {
+  it('serves the page and requires the relay access key for status data', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
+    dirs.push(dir)
+    const config = selfHostedConfig(dir)
+    const auth = createSelfHostedAuth(config)!
+    const host = hostKeyPair()
+    const app = new Hono()
+    registerSelfHostedStatusPage(app, config, auth, {
+      selfHostedDirectory: {
+        listHosts: async () => [
+          {
+            userId: 'self-host',
+            relayHostId: host.relayHostId,
+            hostPublicKeyB64: host.publicKeyB64,
+            displayName: 'Desk',
+            platform: 'linux',
+            appVersion: '1.0.0',
+            enrollEnabled: true,
+            enrolledAt: 1,
+            lastSeenAt: 2
+          }
+        ],
+        isHostOnline: () => true
+      },
+      runtimeCounts: () => ({
+        totalConnections: 4,
+        preAuthConnections: 1,
+        controls: 1,
+        splices: 2,
+        pendingSplices: 0,
+        queuedBytes: 0
+      })
+    })
+    const page = await app.request('/')
+    expect(page.status).toBe(200)
+    expect(await page.text()).toContain('Orca Relay 状态')
+    expect((await app.request('/v1/self-hosted/status')).status).toBe(401)
+    const response = await app.request('/v1/self-hosted/status', {
+      headers: { authorization: `Bearer ${SECRET}` }
+    })
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      connections: { controls: number }
+      hosts: { relayHostId: string; online: boolean; displayName: string }[]
+    }
+    expect(body.connections.controls).toBe(1)
+    expect(body.hosts).toMatchObject([
+      { relayHostId: host.relayHostId, displayName: 'Desk', online: true }
+    ])
   })
 })
