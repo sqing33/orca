@@ -527,3 +527,4 @@
 2 src/main/ipc/runtime-environments/connections/runtime-environment-relay-link-entry-store.ts # self-hosted Relay link credentials: one cached load per userDataPath
 2 src/main/runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store.ts # enrolled device key cache: one load per userDataPath
 2 src/main/runtime/mobile-cloud-relay/enrollment/enrollment-password-store.ts # host enrollment password config: read once when the service is constructed
+3 src/main/runtime/mobile-cloud-relay/self-hosted-relay-config-store.ts # self-hosted Relay config: one-shot startup read plus save/clear

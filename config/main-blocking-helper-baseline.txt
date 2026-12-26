@@ -1458,7 +1458,8 @@
 1 src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts # registers enrolled-device key signer at startup
 1 src/main/ipc/runtime-environments/pairing/runtime-environment-relay-verification.ts # relayCredentialStoreFor for self-hosted relay pairing
 1 src/main/ipc/runtime-environments/relayed-wsl/relayed-wsl-host-connection.ts # relayedHostLinkOptions reads cached relay link store
-8 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
+11 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
 10 src/main/runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store.ts # one-shot cached read + secure json write helpers
 2 src/main/runtime/mobile-cloud-relay/enrollment/enrollment-password-store.ts # one-shot read + secure json write helpers
 2 src/main/runtime/mobile-cloud-relay/enrollment/relay-enrollment-client.ts # create/delete enrolled device key after enrollment
+3 src/main/runtime/mobile-cloud-relay/self-hosted-relay-config-store.ts # self-hosted Relay config: one-shot startup read plus save/clear
