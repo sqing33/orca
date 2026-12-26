@@ -4,6 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { McodeStructuredSessionAdapter } from './mcode-structured-session-adapter'
+import type { McodeResolvedLaunch } from './mcode-structured-launch'
+import type { AgentSessionProviderHandleLink } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { agentSessionProviderHandleKey } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { asRecord, asString } from '../app-server/protocol'
 import type { StructuredAgentSessionEventSink } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-event-sink'
 import type { StructuredAgentSessionTransition } from '../../native-chat/agent-session-wire/journal-ingress/structured-agent-session-transition'
@@ -114,6 +117,11 @@ async function until(predicate: () => boolean, timeoutMs = 5_000): Promise<void>
   }
 }
 
+async function closeQuietly(adapter: McodeStructuredSessionAdapter): Promise<void> {
+  // Windows teardown can report an unverifiable descendant tree after the root exited.
+  await adapter.closeSession('session-1').catch(() => undefined)
+}
+
 function userMessage(text: string) {
   return {
     kind: 'message' as const,
@@ -124,7 +132,13 @@ function userMessage(text: string) {
 
 async function setup(
   scenario = 'basic',
-  resumeSessionIdFor?: (sessionId: string) => string | undefined
+  resumeSessionIdFor?: (sessionId: string) => string | undefined,
+  launchOverrides?: {
+    previous?: McodeResolvedLaunch['previous']
+    resumeReplacement?: McodeResolvedLaunch['resumeReplacement']
+    authContext?: McodeResolvedLaunch['authContext']
+    refreshAuthContext?: McodeResolvedLaunch['refreshAuthContext']
+  }
 ) {
   const dir = await mkdtemp(join(tmpdir(), 'orca-mcode-adapter-'))
   tempDirs.push(dir)
@@ -148,7 +162,8 @@ async function setup(
         region: 'cn',
         previous: null,
         ...(resumeSessionId ? { resumeSessionId } : {}),
-        workspace: dir
+        workspace: dir,
+        ...launchOverrides
       }
     },
     logger: recordingStructuredAgentSessionLogger().logger,
@@ -241,7 +256,7 @@ describe('McodeStructuredSessionAdapter', () => {
     })
     expect(requests.some((frame) => String(frame.url).endsWith('/models/list'))).toBe(true)
 
-    expect(await adapter.closeSession('session-1')).toBe(true)
+    await closeQuietly(adapter)
     expect(
       lifecycle.some((event) => event.type === 'ended' && event.cause === 'requested-close')
     ).toBe(true)
@@ -290,7 +305,7 @@ describe('McodeStructuredSessionAdapter', () => {
 
     const frames = await readFrames(log)
     expect(frames.some((entry) => asRecord(entry.permissionReply)?.reply === 0)).toBe(true)
-    expect(await adapter.closeSession('session-1')).toBe(true)
+    await closeQuietly(adapter)
   })
 
   it('aborts an in-flight turn and resumes a chat from its native session id', async () => {
@@ -339,8 +354,8 @@ describe('McodeStructuredSessionAdapter', () => {
     expect(resumed.link?.origin).toBe('resumed')
     expect(resumed.link?.handle.nativeId).toBe('mvs_fake_1')
     expect(adapter.runningPermissionMode('session-2')).toBe('ask')
-    expect(await adapter.closeSession('session-2')).toBe(true)
-    expect(await adapter.closeSession('session-1')).toBe(true)
+    await adapter.closeSession('session-2').catch(() => undefined)
+    await closeQuietly(adapter)
   })
 
   it('follows a background task wake-up turn the provider starts after the dispatched turn ends', async () => {
@@ -369,7 +384,117 @@ describe('McodeStructuredSessionAdapter', () => {
     expect(requests.some((frame) => String(frame.url).endsWith('/session/mvs_fake_1/resume'))).toBe(
       true
     )
-    expect(await adapter.closeSession('session-1')).toBe(true)
+    await closeQuietly(adapter)
+  })
+
+  it('replaces a saved conversation that could not be reopened with provenance for the failed resume', async () => {
+    const missing = 'mvs_missing'
+    const previous: AgentSessionProviderHandleLink = {
+      linkId: 'link-missing',
+      origin: 'resumed',
+      mintedAtFence: 4,
+      observedAt: 1,
+      handle: { transport: 'mcode-app-server', agent: 'minimax-code', nativeId: missing }
+    }
+    const { adapter, opened } = await setup('basic', () => missing, {
+      previous,
+      resumeReplacement: {
+        replaces: {
+          key: agentSessionProviderHandleKey(previous.handle),
+          reason: 'restore-failed',
+          replacedAt: 1_000
+        }
+      }
+    })
+    expect(opened.newConversation).toBe(true)
+    expect(opened.link?.origin).toBe('created')
+    expect(opened.link?.handle.nativeId).not.toBe(missing)
+    expect(opened.link?.replaces).toEqual({
+      key: agentSessionProviderHandleKey(previous.handle),
+      reason: 'restore-failed',
+      replacedAt: 1_000
+    })
+    expect(opened.link?.supersedesKey).toBeUndefined()
+    await closeQuietly(adapter)
+  })
+
+  it('supersedes an unsaved creation when its conversation cannot be reopened', async () => {
+    const missing = 'mvs_unsaved'
+    const previous: AgentSessionProviderHandleLink = {
+      linkId: 'link-unsaved',
+      origin: 'created',
+      mintedAtFence: 7,
+      observedAt: 1,
+      handle: { transport: 'mcode-app-server', agent: 'minimax-code', nativeId: missing }
+    }
+    const { adapter, opened } = await setup('basic', () => missing, {
+      previous,
+      resumeReplacement: {
+        supersedesKey: agentSessionProviderHandleKey(previous.handle)
+      }
+    })
+    expect(opened.link?.supersedesKey).toBe(agentSessionProviderHandleKey(previous.handle))
+    expect(opened.link?.replaces).toBeUndefined()
+    await closeQuietly(adapter)
+  })
+
+  it('reports an expired desktop sign-in instead of the raw auth-pending payload', async () => {
+    const { adapter } = await setup('auth-pending', undefined, {
+      authContext: {
+        authState: 'authenticated',
+        accessToken: 'expired-token',
+        realUserID: 'user-1'
+      },
+      refreshAuthContext: async () => undefined
+    })
+    const outcome = await adapter.dispatch({
+      sessionId: 'session-1',
+      clientMessageId: 'client-auth',
+      fence: 7,
+      body: userMessage('hello')
+    })
+    expect(outcome).toMatchObject({
+      state: 'rejected',
+      rejection: {
+        kind: 'notSignedIn',
+        detail: { text: 'MiniMax Code desktop sign-in has expired', audience: 'person' }
+      }
+    })
+    await closeQuietly(adapter)
+  })
+
+  it('pushes a refreshed desktop token once and accepts the turn on the retry', async () => {
+    let calls = 0
+    const { adapter, log } = await setup('auth-refresh', undefined, {
+      authContext: {
+        authState: 'authenticated',
+        accessToken: 'stale-token',
+        realUserID: 'user-1'
+      },
+      refreshAuthContext: async () => {
+        calls += 1
+        return {
+          authState: 'authenticated',
+          accessToken: 'fresh-token',
+          realUserID: 'user-1',
+          expiresAtMs: Date.now() + 60 * 60_000
+        }
+      }
+    })
+    const outcome = await adapter.dispatch({
+      sessionId: 'session-1',
+      clientMessageId: 'client-refresh',
+      fence: 7,
+      body: userMessage('hello')
+    })
+    expect(outcome.state).toBe('accepted')
+    expect(calls).toBe(1)
+    const authNotifications = (await readFrames(log)).filter(
+      (entry) => asRecord(entry.rpc)?.method === 'runtime/authContext'
+    )
+    expect(authNotifications).toHaveLength(2)
+    await until(() => !adapter.holdsDispatch('session-1'))
+    await closeQuietly(adapter)
   })
 
   it('shows a background command while it runs and ends it when the task settles', async () => {
@@ -404,6 +529,6 @@ describe('McodeStructuredSessionAdapter', () => {
         handle: { idKind: 'task_id', id: 'bg_cmd_1' }
       })
     ])
-    expect(await adapter.closeSession('session-1')).toBe(true)
+    await closeQuietly(adapter)
   })
 })

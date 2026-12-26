@@ -50,6 +50,8 @@ export type McodeConnectionOptions = {
   initialRpcId?: number
   /** Desktop-mode sign-in for an Orca-owned data directory; absent leaves the app-server's own. */
   authContext?: McodeDesktopAuthContext
+  /** Rereads the desktop sign-in so an expired or rejected token can be pushed again. */
+  refreshAuthContext?: () => Promise<McodeDesktopAuthContext | undefined>
 }
 
 export type McodeStreamCallbacks = {

@@ -55,6 +55,8 @@ export class McodeSession {
   agentName = MCODE_DEFAULT_AGENT
   nativeSessionId = ''
   resumed = false
+  /** The saved session could not be reopened, so this start created a fresh conversation. */
+  resumeFallback = false
   models: AgentSessionModelOption[] = []
   selectedModel: string | undefined
   permissionMode: McodePermissionMode | undefined
@@ -163,7 +165,8 @@ export class McodeSession {
       handle,
       origin: this.resumed ? 'resumed' : 'created',
       mintedAtFence: this.input.fence,
-      observedAt: Date.now()
+      observedAt: Date.now(),
+      ...(this.resumeFallback && this.launch.resumeReplacement ? this.launch.resumeReplacement : {})
     }
     this.openedLink = link
     return {

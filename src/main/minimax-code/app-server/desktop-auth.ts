@@ -13,6 +13,11 @@ export type McodeDesktopAuthContext = {
   expiresAtMs?: number
 }
 
+export type McodeDesktopAuthState =
+  | { status: 'authenticated'; context: McodeDesktopAuthContext }
+  | { status: 'expired' }
+  | { status: 'signedOut' }
+
 const AuthStateSchema = z.looseObject({
   status: z.string().optional(),
   region: z.string().optional(),
@@ -39,8 +44,38 @@ const DesktopConfigSchema = z.looseObject({
 
 const BUILD_ENVS = ['prod', 'staging'] as const
 
+/** The app-server expires a token at the earlier of the store's expiry and its JWT `exp`. */
+function accessTokenExpiry(accessToken: string, stored: number | undefined): number | undefined {
+  let jwtExpiry: number | undefined
+  const parts = accessToken.split('.')
+  if (parts.length === 3 && parts[1]) {
+    try {
+      const payload: unknown = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+      const exp =
+        typeof payload === 'object' && payload !== null && 'exp' in payload
+          ? (payload as { exp?: unknown }).exp
+          : undefined
+      if (typeof exp === 'number' && Number.isFinite(exp)) {
+        jwtExpiry = exp * 1000
+      }
+    } catch {
+      /* Non-JWT tokens rely on the store expiry. */
+    }
+  }
+  return stored !== undefined && jwtExpiry !== undefined
+    ? Math.min(stored, jwtExpiry)
+    : (stored ?? jwtExpiry)
+}
+
 function authRegions(region: McodeRegion): string[] {
   return region === 'global' ? ['global', 'en'] : [region]
+}
+
+export function isMcodeDesktopAuthExpired(
+  context: Pick<McodeDesktopAuthContext, 'expiresAtMs'>,
+  now = Date.now()
+): boolean {
+  return context.expiresAtMs !== undefined && context.expiresAtMs <= now
 }
 
 function desktopConfigDirs(): string[] {
@@ -82,10 +117,17 @@ async function readRealUserId(region: McodeRegion): Promise<string | undefined> 
   return undefined
 }
 
+type ReadAccessTokenResult =
+  | { status: 'found'; accessToken: string; expiresAtMs?: number }
+  | { status: 'expired' }
+  | { status: 'missing' }
+
 async function readAccessToken(
   desktopDir: string,
-  region: McodeRegion
-): Promise<{ accessToken: string; expiresAtMs?: number } | undefined> {
+  region: McodeRegion,
+  now: number
+): Promise<ReadAccessTokenResult> {
+  let sawExpired = false
   for (const buildEnv of BUILD_ENVS) {
     for (const authRegion of authRegions(region)) {
       const root = join(desktopDir, 'auth', buildEnv, authRegion, 'mcode-public')
@@ -110,36 +152,57 @@ async function readAccessToken(
           continue
         }
         const expiresAtMs = record.expiresAtMs
+        const storedExpiry =
+          typeof expiresAtMs === 'number' && Number.isSafeInteger(expiresAtMs) && expiresAtMs > 0
+            ? expiresAtMs
+            : undefined
+        const expiry = accessTokenExpiry(accessToken, storedExpiry)
+        if (expiry !== undefined && expiry <= now) {
+          sawExpired = true
+          continue
+        }
         return {
+          status: 'found',
           accessToken,
-          ...(typeof expiresAtMs === 'number' &&
-          Number.isSafeInteger(expiresAtMs) &&
-          expiresAtMs > 0
-            ? { expiresAtMs }
-            : {})
+          ...(expiry === undefined ? {} : { expiresAtMs: expiry })
         }
       }
     }
   }
-  return undefined
+  return sawExpired ? { status: 'expired' } : { status: 'missing' }
 }
 
 /** The desktop account an Orca-owned MiniMax Code directory must borrow; never logged. */
-export async function resolveMcodeDesktopAuth(
+export async function readMcodeDesktopAuthState(
   desktopDir: string,
-  region: McodeRegion
-): Promise<McodeDesktopAuthContext | undefined> {
+  region: McodeRegion,
+  now = Date.now()
+): Promise<McodeDesktopAuthState> {
   const [token, realUserID] = await Promise.all([
-    readAccessToken(desktopDir, region),
+    readAccessToken(desktopDir, region, now),
     readRealUserId(region)
   ])
-  if (!token || !realUserID) {
-    return undefined
+  if (!realUserID || token.status === 'missing') {
+    return { status: 'signedOut' }
   }
-  return {
+  if (token.status === 'expired') {
+    return { status: 'expired' }
+  }
+  const context: McodeDesktopAuthContext = {
     authState: 'authenticated',
     accessToken: token.accessToken,
     realUserID,
     ...(token.expiresAtMs === undefined ? {} : { expiresAtMs: token.expiresAtMs })
   }
+  return isMcodeDesktopAuthExpired(context, now)
+    ? { status: 'expired' }
+    : { status: 'authenticated', context }
+}
+
+export async function resolveMcodeDesktopAuth(
+  desktopDir: string,
+  region: McodeRegion
+): Promise<McodeDesktopAuthContext | undefined> {
+  const state = await readMcodeDesktopAuthState(desktopDir, region)
+  return state.status === 'authenticated' ? state.context : undefined
 }

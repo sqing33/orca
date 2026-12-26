@@ -1,13 +1,14 @@
 // Starts one MiniMax Code chat: handshake, agent/session resolution, permission mode and identity.
 
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
-import type { AgentSessionProcessIdentity } from '../../../shared/agent-session/lifecycle/agent-session-record'
+import { mcodeSessionNotRestoredRows } from './mcode-session-not-restored-row'
 import type {
   StructuredAgentSessionAcquireInput,
   StructuredAgentSessionAdapter
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionProviderOpenInput } from '../../native-chat/agent-session-wire/startup/structured-agent-session-provider-open-contract'
 import {
+  AgentSessionAcquisitionRefusal,
   AgentSessionPreSpawnError,
   launchPreparationFailure
 } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
@@ -16,7 +17,6 @@ import {
   AgentSessionAcquisitionRootExitObservedError
 } from '../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
 import type { AgentSessionStartEndings } from '../../native-chat/agent-session-wire/startup/structured-agent-session-start-failure'
-import { providerSpawnedProcessIdentity } from '../../provider-process/provider-spawned-process-identity'
 import { withProviderSpawnAbsence } from '../../provider-process/provider-executable-missing'
 import type { ProviderProcessLaunch } from '../../provider-process/provider-process-launch'
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -49,7 +49,10 @@ export async function resolveMcodeStartLaunch(
   try {
     launch = await waitForPromiseWithSignal(resolveLaunch({ identity, spawnToken }), signal)
   } catch (error) {
-    throw signal.aborted ? new AgentSessionPreSpawnError(error) : launchPreparationFailure(error)
+    if (signal.aborted) {
+      throw new AgentSessionPreSpawnError(error)
+    }
+    throw error instanceof AgentSessionAcquisitionRefusal ? error : launchPreparationFailure(error)
   }
   const spec = mcodeAppServerLaunch(launch)
   return {
@@ -165,6 +168,7 @@ async function resolveNativeSession(
   }
   session.nativeSessionId = created.data.session_id
   session.resumed = false
+  session.resumeFallback = resumeId !== undefined
   if (created.data.agent_name) {
     session.agentName = created.data.agent_name
   }
@@ -217,6 +221,12 @@ export async function openMcodeStart(
     if (!session.nativeSessionId) {
       throw new Error('MiniMax Code session was not created before opening')
     }
+    if (session.openedLink === null && session.resumeFallback) {
+      const warnings = mcodeSessionNotRestoredRows(session.launch.previous)
+      if (warnings.length > 0) {
+        session.lane.apply(warnings)
+      }
+    }
     return session.openResult()
   } catch (error) {
     throw mcodeStartFailure(
@@ -224,20 +234,6 @@ export async function openMcodeStart(
       session?.connection.rootVerdict === 'exited' && !session.requestedClose
     )
   }
-}
-
-export async function captureMcodeProcessIdentity(
-  session: McodeSession,
-  input: StructuredAgentSessionAcquireInput,
-  readStartTime?: (pid: number) => Promise<number | null>
-): Promise<AgentSessionProcessIdentity> {
-  await session.connection.spawned
-  const spawned = providerSpawnedProcessIdentity(input, 'MiniMax Code app-server', readStartTime)
-  const pid = session.connection.pid
-  if (pid !== undefined) {
-    await spawned.onSpawned(pid)
-  }
-  return spawned.read(pid)
 }
 
 export function mcodeStartExitError(

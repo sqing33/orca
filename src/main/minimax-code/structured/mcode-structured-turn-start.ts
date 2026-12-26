@@ -33,6 +33,10 @@ function exited(): AgentSessionDispatchOutcome {
   return rejection(agentSessionFailureFact('providerExited'))
 }
 
+function mcodeAuthPending(detail: string): boolean {
+  return detail.includes('local_runtime_auth_pending')
+}
+
 function appliedOptions(
   session: McodeSession,
   input: DispatchInput
@@ -224,7 +228,14 @@ export async function dispatchMcodeMessage(
         }
       }
       if (attempt < 3 && lastError instanceof McodeHttpError && lastError.status === 503) {
-        await sleep(250 * 2 ** attempt)
+        if (mcodeAuthPending(lastError.detail)) {
+          const refreshed = await session.connection.refreshDesktopAuth().catch(() => 'expired')
+          if (refreshed !== 'refreshed') {
+            break
+          }
+        } else {
+          await sleep(250 * 2 ** attempt)
+        }
         if (!isCurrent() || session.connection.closed || session.failure) {
           return exited()
         }
@@ -241,6 +252,13 @@ export async function dispatchMcodeMessage(
         : lastError instanceof Error
           ? lastError.message
           : String(lastError)
+    if (mcodeAuthPending(detail)) {
+      return rejection(
+        agentSessionFailureFact('notSignedIn', {
+          detail: providerDiagnostic('MiniMax Code desktop sign-in has expired', 'person')
+        })
+      )
+    }
     return rejection(
       detail
         ? agentSessionFailureFact('providerRejected', {

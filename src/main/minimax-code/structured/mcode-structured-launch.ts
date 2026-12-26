@@ -25,15 +25,25 @@ import {
   agentSessionProviderHandleChainHead,
   type AgentSessionProviderHandleLink
 } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { agentSessionProviderHandleKey } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import type { SavedProviderTurnReads } from '../../native-chat/agent-session-journal/chat-reads/journal-provider-turn-saved'
+import { nothingExchangedOn } from '../../native-chat/agent-session-journal/chat-reads/journal-provider-turn-saved'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { linkedSkillsSection } from '../../native-chat/native-chat-skill-roots'
 import { MCODE_MINIMUM_VERSIONS } from '../app-server/protocol'
 import { deliverMcodeInstructions } from './mcode-instructions'
 import type { McodeDesktopAuthContext } from '../app-server/desktop-auth'
-import { resolveMcodeDesktopAuth } from '../app-server/desktop-auth'
+import { readMcodeDesktopAuthState, resolveMcodeDesktopAuth } from '../app-server/desktop-auth'
 import { preparePresetMcodeOverlay } from '../../preset-providers/preset-mcode-overlay'
+import { AgentSessionAcquisitionRefusal } from '../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 
 export type McodeRegion = 'cn' | 'global'
+
+/** What a fresh conversation records when the provider cannot restore the saved one. */
+export type McodeResumeReplacement = Pick<
+  AgentSessionProviderHandleLink,
+  'supersedesKey' | 'replaces'
+>
 
 export type McodeResolvedLaunch = {
   command: string
@@ -43,17 +53,46 @@ export type McodeResolvedLaunch = {
   region: McodeRegion
   previous: AgentSessionProviderHandleLink | null
   resumeSessionId?: string
+  /** Provenance for the fresh conversation a failed resume falls back to. */
+  resumeReplacement?: McodeResumeReplacement
   /** The app-server's own workspace, always the chat's launch folder. */
   workspace: string
   /** Orca-owned data directory carrying preset provider rows; absent keeps the account's own. */
   dataDir?: string
   /** Desktop sign-in handed to an Orca-owned directory; never part of the child environment. */
   authContext?: McodeDesktopAuthContext
+  /** Rereads the desktop sign-in for an Orca-owned directory, for token expiry and refresh. */
+  refreshAuthContext?: () => Promise<McodeDesktopAuthContext | undefined>
 }
 
 export type McodeLaunchPartDeps = {
   resolveCommand?: typeof resolveCliCommand
   probeVersion?: AgentCliVersionReader
+  savedSession?: SavedProviderTurnReads
+}
+
+/** An unsaved creation is superseded in place; a saved conversation that cannot reopen is replaced. */
+export async function mcodeResumeReplacementFor(input: {
+  previous: AgentSessionProviderHandleLink
+  sessionId: string
+  savedSession?: SavedProviderTurnReads
+  now?: number
+}): Promise<McodeResumeReplacement> {
+  const { previous, sessionId, savedSession, now = Date.now() } = input
+  const key = agentSessionProviderHandleKey(previous.handle)
+  if (
+    previous.origin === 'created' &&
+    savedSession &&
+    (await nothingExchangedOn(
+      savedSession,
+      sessionId,
+      previous.handle.nativeId,
+      previous.mintedAtFence
+    ))
+  ) {
+    return { supersedesKey: key }
+  }
+  return { replaces: { key, reason: 'restore-failed', replacedAt: now } }
 }
 
 export function checkMcodeVersion(
@@ -149,12 +188,21 @@ export function mcodeLaunchPart(
     const region = mcodeRegion(resolvedEnv)
     let dataDir: string | undefined
     let authContext: McodeDesktopAuthContext | undefined
+    let refreshAuthContext: McodeResolvedLaunch['refreshAuthContext']
     const overlay = await preparePresetMcodeOverlay(desktopDir).catch(() => undefined)
     if (overlay?.dataDir) {
-      const desktopAuth = await resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
-      if (desktopAuth) {
+      const authState = await readMcodeDesktopAuthState(desktopDir, region).catch(() => undefined)
+      if (authState?.status === 'expired') {
+        throw new AgentSessionAcquisitionRefusal(
+          'MiniMax Code desktop sign-in has expired',
+          'notSignedIn'
+        )
+      }
+      if (authState?.status === 'authenticated') {
         dataDir = overlay.dataDir
-        authContext = desktopAuth
+        authContext = authState.context
+        refreshAuthContext = () =>
+          resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
       }
     }
     const launchEnv = {
@@ -182,6 +230,14 @@ export function mcodeLaunchPart(
       previous.handle.nativeId.length > 0
         ? previous.handle.nativeId
         : undefined
+    const resumeReplacement =
+      resumeSessionId && previous
+        ? await mcodeResumeReplacementFor({
+            previous,
+            sessionId: record.sessionId,
+            ...(deps.savedSession ? { savedSession: deps.savedSession } : {})
+          })
+        : undefined
     return {
       launch: {
         command,
@@ -191,8 +247,10 @@ export function mcodeLaunchPart(
         region,
         previous,
         ...(resumeSessionId ? { resumeSessionId } : {}),
+        ...(resumeReplacement ? { resumeReplacement } : {}),
         workspace: cwd,
-        ...(dataDir && authContext ? { dataDir, authContext } : {})
+        ...(dataDir && authContext ? { dataDir, authContext } : {}),
+        ...(refreshAuthContext ? { refreshAuthContext } : {})
       },
       env: launchEnv,
       inheritedEnvToDelete: []

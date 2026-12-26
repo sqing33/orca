@@ -26,6 +26,8 @@ import {
   createIncrementalNdjsonFramer,
   encodeNdjson
 } from '../../../shared/json-stream/main-process-ndjson-framer'
+import type { McodeDesktopAuthContext } from './desktop-auth'
+import { isMcodeDesktopAuthExpired } from './desktop-auth'
 import { MCODE_TRANSPORT_METHOD, type McodeInitializeResult } from './protocol'
 import { McodeFrameExchange } from './connection-frames'
 import { McodeRpcChannel } from './connection-rpc'
@@ -60,6 +62,7 @@ export class McodeConnection {
   private terminalError?: Error
   private closing = false
   private detachOutputDrain?: () => void
+  private authContext?: McodeDesktopAuthContext
 
   constructor(
     launch: ProviderProcessLaunch,
@@ -180,9 +183,30 @@ export class McodeConnection {
   async initialize(): Promise<McodeInitializeResult> {
     const result = await this.rpc.initialize()
     if (this.options.authContext) {
-      await this.notify('runtime/authContext', { context: this.options.authContext })
+      this.authContext = this.options.authContext
+      await this.notify('runtime/authContext', { context: this.authContext })
     }
     return result
+  }
+
+  /** Desktop chats only: reread the sign-in and push a newer token the app-server has not seen. */
+  async refreshDesktopAuth(): Promise<'refreshed' | 'current' | 'expired' | 'inactive'> {
+    if (!this.options.authContext) {
+      return 'inactive'
+    }
+    const next = await this.options.refreshAuthContext?.().catch(() => undefined)
+    if (!next || isMcodeDesktopAuthExpired(next)) {
+      return 'expired'
+    }
+    if (
+      this.authContext?.accessToken === next.accessToken &&
+      this.authContext.expiresAtMs === next.expiresAtMs
+    ) {
+      return 'current'
+    }
+    await this.notify('runtime/authContext', { context: next })
+    this.authContext = next
+    return 'refreshed'
   }
 
   get initializeResult(): McodeInitializeResult | undefined {

@@ -17,13 +17,13 @@ import { McodeConnection, type McodeConnectionOptions } from '../app-server/conn
 import { McodeSession, type McodeSessionDeps } from './mcode-structured-session-state'
 import {
   awaitMcodeStoppedRequestEnd,
-  captureMcodeProcessIdentity,
   mcodeStartExitError,
   openMcodeStart,
   resolveMcodeStartLaunch,
   startMcodeSession,
   watchMcodeStartExit
 } from './mcode-structured-session-start'
+import { captureMcodeProcessIdentity } from './mcode-structured-session-identity'
 import {
   acknowledgeMcodeSessionRelease,
   closeAllMcodeSessions,
@@ -132,7 +132,8 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
             scope: 'minimax-code-app-server',
             sessionId: id
           }),
-        ...(launch.authContext ? { authContext: launch.authContext } : {})
+        ...(launch.authContext ? { authContext: launch.authContext } : {}),
+        ...(launch.refreshAuthContext ? { refreshAuthContext: launch.refreshAuthContext } : {})
       })
       const generation = randomUUID()
       const sessionDeps: McodeSessionDeps = {

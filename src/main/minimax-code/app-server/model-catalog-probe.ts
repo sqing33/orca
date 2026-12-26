@@ -28,7 +28,7 @@ import {
   mcodeRegion,
   resolveMcodeInvocation
 } from '../structured/mcode-structured-launch'
-import { resolveMcodeDesktopAuth } from './desktop-auth'
+import { readMcodeDesktopAuthState, resolveMcodeDesktopAuth } from './desktop-auth'
 import { preparePresetMcodeOverlay } from '../../preset-providers/preset-mcode-overlay'
 
 export type McodeSessionlessProbeConnection = Pick<McodeConnection, 'call' | 'close' | 'initialize'>
@@ -82,10 +82,11 @@ export function createMcodeModelCatalogProbe(
     assertStructuredAgentResolutionCurrent(operation)
     const region = mcodeRegion(env)
     const overlay = await preparePresetMcodeOverlay(desktopDir).catch(() => undefined)
-    const authContext =
+    const authState =
       overlay?.dataDir === undefined
         ? undefined
-        : await resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
+        : await readMcodeDesktopAuthState(desktopDir, region).catch(() => undefined)
+    const authContext = authState?.status === 'authenticated' ? authState.context : undefined
     const launchEnv =
       overlay?.dataDir && authContext ? { ...env, MINIMAX_DATA_DIR: overlay.dataDir } : env
     return {
@@ -109,6 +110,9 @@ export function createMcodeModelCatalogProbe(
         publish?: AgentModelCatalogProgress
       ): Promise<AgentModelCatalogSuccess> => {
         const operation = runOperation
+        if (authState?.status === 'expired') {
+          throw new AgentModelCatalogUnavailableError({ reason: 'notSignedIn' })
+        }
         const release = await checkMcodeVersion({
           command,
           prefixArgs,
@@ -128,13 +132,26 @@ export function createMcodeModelCatalogProbe(
           region,
           previous: null,
           workspace,
-          ...(overlay?.dataDir && authContext ? { dataDir: overlay.dataDir, authContext } : {})
+          ...(overlay?.dataDir && authContext
+            ? {
+                dataDir: overlay.dataDir,
+                authContext,
+                refreshAuthContext: () =>
+                  resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
+              }
+            : {})
         })
         return runAgentModelCatalogSession(
           () =>
             (deps.connect ?? connectMcodeSessionlessProbe)(
               launch,
-              authContext ? { authContext } : {}
+              overlay?.dataDir && authContext
+                ? {
+                    authContext,
+                    refreshAuthContext: () =>
+                      resolveMcodeDesktopAuth(desktopDir, region).catch(() => undefined)
+                  }
+                : {}
             ),
           async (connection): Promise<AgentModelCatalogSuccess> => {
             await connection.initialize()

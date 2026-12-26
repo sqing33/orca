@@ -1,6 +1,8 @@
 // Builds the MiniMax Code structured session adapter from the shared runtime context.
 
 import { readAgentJournalTurn } from '../../../../shared/agent-session/lifecycle/records/agent-session-turn-record'
+import { journalSqlReads } from '../../../native-chat/agent-session-journal/journal-sql-reads'
+import type { SavedProviderTurnReads } from '../../../native-chat/agent-session-journal/chat-reads/journal-provider-turn-saved'
 import { MINIMAX_CODE_STRUCTURED_AGENT } from '../../../minimax-code/structured/mcode-structured-agent-definition'
 import { mcodeLaunchPart } from '../../../minimax-code/structured/mcode-structured-launch'
 import { McodeStructuredSessionAdapter } from '../../../minimax-code/structured/mcode-structured-session-adapter'
@@ -20,11 +22,18 @@ export function createMinimaxCodeAdapter(
   context: StructuredAgentAdapterContext
 ): StructuredAgentRuntimeAdapter {
   const { deps } = context
+  const savedSession: SavedProviderTurnReads = {
+    hasProviderTurn: (sessionId, nativeId, sinceFence) =>
+      journalSqlReads(context.journalDatabase.readers, sessionId).hasProviderTurn(
+        nativeId,
+        sinceFence
+      )
+  }
   return new McodeStructuredSessionAdapter({
     resolveLaunch: composeStructuredLaunch(
       MINIMAX_CODE_STRUCTURED_AGENT,
       structuredAgentLaunchSources(context),
-      mcodeLaunchPart()
+      mcodeLaunchPart({ savedSession })
     ),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {}),
     onChildWorkEvidence: (sessionId, evidence, producer) =>

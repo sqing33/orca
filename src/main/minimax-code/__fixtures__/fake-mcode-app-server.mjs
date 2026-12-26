@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import readline from 'node:readline'
 import { createFakeSubagents } from './fake-mcode-subagents.mjs'
+import { isAuthPendingScenario, sendAuthPendingResponse } from './fake-mcode-auth-pending.mjs'
 
 const logFile = process.env.FAKE_MCODE_LOG
 const stateFile = process.env.FAKE_MCODE_STATE
@@ -23,6 +24,7 @@ let streamSeq = 0
 let permissionSeq = 0
 let permissionsResolved = false
 let activeStream = null
+let authContextNotifications = 0
 const eventStreamIds = []
 let nextRpcId = 0
 const subagents = createFakeSubagents()
@@ -124,6 +126,10 @@ function messageStream(frame, sessionId, body) {
   let closed = false
   const emit = (event) =>
     sendSseChunk(id, `data: ${JSON.stringify({ data_json: JSON.stringify(event) })}\n\n`)
+  if (isAuthPendingScenario(scenario, authContextNotifications)) {
+    sendAuthPendingResponse(notifyTransport, finishStream, id)
+    return
+  }
   const done = (status) => {
     if (closed) {
       return
@@ -603,6 +609,10 @@ rl.on('line', (line) => {
     })
   }
   if (message.method === 'initialized') {
+    return
+  }
+  if (message.method === 'runtime/authContext') {
+    authContextNotifications += 1
     return
   }
   if (message.method === 'desktopService/transport') {
