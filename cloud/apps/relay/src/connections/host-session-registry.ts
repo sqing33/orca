@@ -2675,7 +2675,8 @@ export class HostSessionRegistry {
       const identity = { userId: session.identity.sub, relayHostId: session.relayHostId }
       if (type === 'host-info') {
         if (session.state !== 'active') throw new Error('authorization_expired')
-        const request = HostInfoSchema.parse(payload(raw, type))
+        // HostInfoSchema keeps the type discriminator that payload() strips for the other control schemas.
+        const request = HostInfoSchema.parse(JSON.parse(raw.toString()))
         if (this.directoryStore) {
           // Host info can arrive before the activation's directory insert commits.
           await this.directorySeenWrites.get(this.key(identity.userId, identity.relayHostId))
