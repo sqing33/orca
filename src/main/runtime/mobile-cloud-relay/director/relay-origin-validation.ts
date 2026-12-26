@@ -10,11 +10,7 @@ function isPublicDnsName(hostname: string): boolean {
 export function isAllowedRelayOrigin(value: string): boolean {
   try {
     const url = new URL(value)
-    const loopback =
-      url.hostname === '127.0.0.1' || url.hostname === 'localhost' || url.hostname === '[::1]'
-    return (
-      url.origin === value && (url.protocol === 'https:' || (url.protocol === 'http:' && loopback))
-    )
+    return url.origin === value && (url.protocol === 'https:' || url.protocol === 'http:')
   } catch {
     return false
   }

@@ -170,7 +170,7 @@ export function SelfHostedRelaySection({
           result.reason === 'invalid_url'
             ? t(
                 'selfHostedRelay.invalidRelayUrl',
-                'Enter an HTTPS relay URL such as https://relay.example.internal.'
+                'Enter a relay URL such as https://relay.example.internal.'
               )
             : t('selfHostedRelay.missingRelayAccessKey', 'Enter the Relay access key.')
         )
@@ -220,11 +220,11 @@ export function SelfHostedRelaySection({
       applyHostStatus(result.status)
       setPassword('')
       setGeneratedKey(null)
-      toast.success(t('selfHostedRelay.passwordSaved', 'Enrollment password saved.'))
+      toast.success(t('selfHostedRelay.passwordSaved', 'Connection password saved.'))
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
-          t('selfHostedRelay.passwordSaveFailed', 'Could not save enrollment password.')
+          t('selfHostedRelay.passwordSaveFailed', 'Could not save connection password.')
       )
     } finally {
       if (localMountedRef.current) {
@@ -242,11 +242,11 @@ export function SelfHostedRelaySection({
         setGeneratedKey(result.key)
         setPassword('')
       }
-      toast.success(t('selfHostedRelay.keyGenerated', 'Enrollment key generated.'))
+      toast.success(t('selfHostedRelay.keyGenerated', 'Connection key generated.'))
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
-          t('selfHostedRelay.keyGenerateFailed', 'Could not generate enrollment key.')
+          t('selfHostedRelay.keyGenerateFailed', 'Could not generate connection key.')
       )
     } finally {
       if (localMountedRef.current) {
@@ -268,7 +268,7 @@ export function SelfHostedRelaySection({
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
-          t('selfHostedRelay.enableToggleFailed', 'Could not change enrollment setting.')
+          t('selfHostedRelay.enableToggleFailed', 'Could not change connection password setting.')
       )
     }
   }
@@ -285,7 +285,7 @@ export function SelfHostedRelaySection({
     } catch (error) {
       toast.error(
         readIpcErrorDetail(error) ??
-          t('selfHostedRelay.clearFailed', 'Could not clear enrollment password.')
+          t('selfHostedRelay.clearFailed', 'Could not clear connection password.')
       )
     }
   }

@@ -90,6 +90,19 @@ describe('self-hosted relay auth', () => {
     expect(config.publicUrl).toBe('http://127.0.0.1:27183')
   })
 
+  it('accepts an HTTP LAN relay origin', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
+    dirs.push(dir)
+    const secretFile = join(dir, 'relay-access-key')
+    writeFileSync(secretFile, `${SECRET}\n`)
+    const config = loadRelayConfig({
+      ORCA_RELAY_PUBLIC_URL: 'http://192.168.1.10:27183',
+      ORCA_RELAY_SELF_HOSTED_ACCESS_KEY_FILE: secretFile,
+      ORCA_RELAY_DATA_DIR: dir
+    })
+    expect(config.publicUrl).toBe('http://192.168.1.10:27183')
+  })
+
   it('signs host and directory tokens verifiable against its own JWKS', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'relay-self-hosted-'))
     dirs.push(dir)

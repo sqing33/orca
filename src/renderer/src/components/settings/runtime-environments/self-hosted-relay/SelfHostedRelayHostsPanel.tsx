@@ -106,7 +106,7 @@ export function SelfHostedRelayHostsPanel({
                       : !host.enrollEnabled
                         ? t(
                             'selfHostedRelay.hostEnrollmentDisabledHint',
-                            'Password enrollment is off on this host'
+                            'Connection password is off on this host'
                           )
                         : undefined
                   }
@@ -138,13 +138,13 @@ export function SelfHostedRelayHostsPanel({
             <DialogDescription>
               {t(
                 'selfHostedRelay.connectDialogDescription',
-                'Enter the enrollment password or generated key from that computer.'
+                'Enter the connection password or generated key from that computer.'
               )}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="self-hosted-enroll-password" variant="settings">
-              {t('selfHostedRelay.passwordLabel', 'Enrollment password')}
+              {t('selfHostedRelay.passwordLabel', 'Connection password')}
             </Label>
             <Input
               id="self-hosted-enroll-password"

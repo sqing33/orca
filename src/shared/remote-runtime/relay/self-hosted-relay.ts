@@ -16,20 +16,15 @@ export type SelfHostedRelayConfigInput = {
 
 export type SelfHostedRelayConfigInputError = 'invalid_url' | 'missing_access_key'
 
-function isLoopbackHostname(hostname: string): boolean {
-  return hostname === '127.0.0.1' || hostname === 'localhost' || hostname === '[::1]'
-}
-
 export function isCanonicalSelfHostedRelayOrigin(value: string): boolean {
   try {
     const parsed = new URL(value)
-    const loopback = isLoopbackHostname(parsed.hostname)
     return (
       parsed.origin === value &&
       parsed.pathname === '/' &&
       !parsed.search &&
       !parsed.hash &&
-      (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && loopback))
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:')
     )
   } catch {
     return false

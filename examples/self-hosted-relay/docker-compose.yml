@@ -1,30 +1,19 @@
 services:
-  relay:
-    image: orca-relay:local
-    restart: unless-stopped
+  orca-relay:
+    image: ghcr.io/sqing33/orca-relay
+    container_name: orca-relay
+    network_mode: bridge
+    restart: always
     environment:
       ORCA_RELAY_PUBLIC_URL: https://relay.example.internal
     secrets:
       - relay_access_key
-    volumes:
-      - relay-data:/data
     ports:
-      - '192.168.1.100:27183:27183'
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'node',
-          '-e',
-          "fetch('http://127.0.0.1:27183/health').then((r) => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"
-        ]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      - 27183:27183
+    volumes:
+      - .:/data
 
+# 用 openssl rand -hex 32 > relay_access_key 生成
 secrets:
   relay_access_key:
-    file: ./secrets/relay_access_key
-
-volumes:
-  relay-data:
+    file: ./relay_access_key

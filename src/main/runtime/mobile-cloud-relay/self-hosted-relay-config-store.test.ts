@@ -87,5 +87,11 @@ describe('self-hosted relay config store', () => {
     expect(
       normalizeSelfHostedRelayConfigInput({ url: 'http://127.0.0.1:27183', relayAccessKey: 's' })
     ).toMatchObject({ ok: true, config: { groupUserId: 'self-host' } })
+    expect(
+      normalizeSelfHostedRelayConfigInput({
+        url: 'http://192.168.1.10:27183',
+        relayAccessKey: 's'
+      })
+    ).toMatchObject({ ok: true, config: { url: 'http://192.168.1.10:27183' } })
   })
 })

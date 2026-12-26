@@ -48,20 +48,20 @@ export function SelfHostedRelayHostEnrollmentCard({
         <Switch
           checked={enabled}
           disabled={!hasPassword || busy}
-          aria-label={t('selfHostedRelay.enableEnrollmentLabel', 'Allow password enrollment')}
+          aria-label={t('selfHostedRelay.enableEnrollmentLabel', 'Allow connection password')}
           onCheckedChange={onEnabledChange}
         />
       </div>
 
       {hasPassword ? (
         <p className="text-xs text-muted-foreground">
-          {t('selfHostedRelay.passwordConfigured', 'Enrollment is configured.')}
+          {t('selfHostedRelay.passwordConfigured', 'Connection password is set.')}
         </p>
       ) : null}
 
       <div className="space-y-1.5">
         <Label htmlFor="self-hosted-enrollment-password" variant="settings">
-          {t('selfHostedRelay.passwordLabel', 'Enrollment password')}
+          {t('selfHostedRelay.passwordLabel', 'Connection password')}
         </Label>
         <div className="flex gap-2">
           <Input
