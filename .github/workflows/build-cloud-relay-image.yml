@@ -1,5 +1,5 @@
 # Build the self-hosted Relay image and push it to GitHub Container Registry.
-name: Cloud Relay Image Build
+name: Build Cloud Relay Image
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: cloud-relay-image-build-${{ github.ref }}
+  group: build-cloud-relay-image-${{ github.ref }}
   cancel-in-progress: false
 
 env:
