@@ -13,7 +13,13 @@ if ($lockWasClean) { git checkout -- pnpm-lock.yaml }
 & pnpm.cmd build:desktop
 if ($LASTEXITCODE -ne 0) { throw "pnpm build:desktop failed ($LASTEXITCODE)" }
 
-# 3) 加载 VS Build Tools 环境后跑 electron-builder
+# 3) 本地安装包不随附 orcad 部署模板：残留的局部/过期模板会在 afterPack 全 target 校验时失败
+if (Test-Path -LiteralPath 'out/orcad-template') {
+  Write-Host '移除 out/orcad-template（本地构建不打包 orcad 部署模板）'
+  Remove-Item -LiteralPath 'out/orcad-template' -Recurse -Force
+}
+
+# 4) 加载 VS Build Tools 环境后跑 electron-builder
 $vsTools = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools'
 Push-Location -LiteralPath $vsTools
 try {
