@@ -1,4 +1,4 @@
-# description: 从当前本地检出构建 Windows 安装包（未签名）
+﻿# description: 从当前本地检出构建 Windows 安装包（未签名）
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath 'C:\Codes\orca'
 $lockWasClean = -not [bool](git status --porcelain -- pnpm-lock.yaml)
