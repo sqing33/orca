@@ -286,7 +286,7 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
           ) : (
             <div className={isSwitcher ? 'shrink-0' : 'shrink-0 px-2 pt-2 pb-1'}>{searchInput}</div>
           )}
-          {installed && !search ? (
+          {installed && !searching ? (
             <AgentModelChannelTabs
               channels={channels}
               value={activeChannel}
