@@ -262,7 +262,9 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
           onJumpToWorktree={worktreeJumpId ? () => onJumpToWorktree(worktreeJumpId) : undefined}
           subagentResume={{ getState: getSessionResumeState, onResume }}
           onResume={() => {
-            if (resumeWorktreeId) {
+            if (resumeInNewChatWorkspaceId) {
+              onResumeInNewChat(row.session, resumeInNewChatWorkspaceId)
+            } else if (resumeWorktreeId) {
               onResume(row.session, resumeWorktreeId)
             }
           }}
@@ -282,7 +284,9 @@ export const AiVaultVirtualRow = memo(function AiVaultVirtualRow({
               : undefined
           }
           onResumeInWorktree={() => {
-            if (searchResumeAllowed && resumeActions?.worktree.worktreeId) {
+            if (resumeInNewChatWorkspaceId) {
+              onResumeInNewChat(row.session, resumeInNewChatWorkspaceId)
+            } else if (searchResumeAllowed && resumeActions?.worktree.worktreeId) {
               onResume(row.session, resumeActions.worktree.worktreeId)
             }
           }}

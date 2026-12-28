@@ -27,3 +27,22 @@ it.each([
       : { available: false, reason: 'workspace' }
   )
 })
+
+it('offers Chat for a MiniMax Code conversation saved in the workspace', () => {
+  expect(
+    resolveAiVaultSessionResumeInChatEligibility({
+      session: {
+        agent: 'minimax-code',
+        cwd: '/Users/me',
+        filePath:
+          '/Users/me/.minimax/v2/sessions/2026/12/23/03-47-34-690-session_bXZzXzRiY2ZhYjNlZWUyYTQ0YWU5ZjU3YjBiODdiNTBmNGZj/messages.jsonl',
+        executionHostId: 'local',
+        messageCount: 2,
+        previewMessages: []
+      },
+      targetWorkspaceId: 'folder-home',
+      targetWorkspacePath: '/Users/me',
+      structuredRouteAvailable: true
+    })
+  ).toEqual({ available: true, workspaceId: 'folder-home' })
+})

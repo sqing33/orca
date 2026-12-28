@@ -14,6 +14,7 @@ import { prepareAntigravityImport } from './journal-antigravity-import'
 import { prepareDroidImport } from './journal-droid-import'
 import { prepareKimiImport } from './journal-kimi-import'
 import { prepareDshImport } from './journal-dsh-import'
+import { prepareMinimaxCodeImport } from './journal-minimax-code-import'
 import { createNewestItemWindow } from './journal-newest-item-window'
 import { replacementItem } from './journal-replacement-items'
 import { decodeJsonlReplacementItems } from './journal-jsonl-import'
@@ -111,6 +112,14 @@ export async function prepareLegacyTranscriptImport(input: {
   }
   if (input.agent === 'dsh') {
     return prepareDshImport(input.sessionId, options, limits, MAX_LEGACY_IMPORT_RETAINED_BYTES)
+  }
+  if (input.agent === 'minimax-code') {
+    return prepareMinimaxCodeImport(
+      input.sessionId,
+      options,
+      limits,
+      MAX_LEGACY_IMPORT_RETAINED_BYTES
+    )
   }
   const transcriptAgent =
     input.agent === 'pi' ? 'omp' : resolveNativeChatTranscriptAgent(input.agent)
