@@ -47,6 +47,7 @@ import {
 } from './agent-launch-picker-acquisition'
 import {
   agentPickerChoiceSeeds,
+  needsChatCreateSupport,
   type AgentPickerDefaultSettings
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-defaults'
 import {
@@ -192,7 +193,7 @@ export function useAgentLaunchPickerInventorySource(
             agentLaunchChoices: settings.agentLaunchChoices,
             agentPermissionDefault: settings.agentPermissionDefault,
             agentPermissionOverrides: settings.agentPermissionOverrides,
-            chat: seedSource === 'chat' && settings.nativeChatSessionOptions?.codex?.interactive,
+            chat: seedSource === 'chat' && settings.nativeChatSessionOptions,
             nativeChatPermissionMode: settings.nativeChatPermissionMode
           }
         ])
@@ -232,8 +233,7 @@ export function useAgentLaunchPickerInventorySource(
         }))
       : []
   // Remote createSupport returns the interactive chat seed, even in a settings picker.
-  const needsChatSupport = (entry: AgentPickerEntry) =>
-    entry.surfaces.includes('chat') && (entry.agent !== 'codex' || seedSource === 'chat')
+  const needsChatSupport = (entry: AgentPickerEntry) => needsChatCreateSupport(entry, seedSource)
   const fallback = useMemo(
     () =>
       target?.kind === 'environment'

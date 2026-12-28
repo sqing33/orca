@@ -1,6 +1,7 @@
 import { isAgentPermissionChoice } from '../permissions/tui-agent-permission-choice'
 import { projectAgentLaunchProfile } from '../choices/agent-launch-profile'
 import { structuredLaunchSeedOptions } from '../../native-chat/input/session-options/native-chat-session-option-defaults'
+import { remembersInteractiveChatPicks } from '../../native-chat/input/native-chat-session-options'
 import { isAgentChatPermissionChoice } from '../permissions/agent-chat-permission-mode'
 import { isPlainRecord } from '../../validation/plain-record'
 import type { GlobalSettings } from '../../settings/global-settings-types'
@@ -36,6 +37,16 @@ export function agentPickerChoiceSeeds(
     },
     arguments: profile.args
   }
+}
+
+export function needsChatCreateSupport(
+  entry: Pick<AgentPickerEntry, 'surfaces' | 'agent'>,
+  seedSource: 'configured' | 'chat'
+): boolean {
+  return (
+    entry.surfaces.includes('chat') &&
+    (!remembersInteractiveChatPicks(entry.agent) || seedSource === 'chat')
+  )
 }
 
 export function usableAgentPickerDefaultSettings(

@@ -9,6 +9,7 @@ import type {
 import { createStructuredAgentSessionOperationId } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredLaunchSeedOptions } from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
+import { readHostModelCatalogSnapshot } from '@/runtime/native-chat/model-catalogs/host-model-catalog-snapshots'
 import { useAppStore } from '@/store/index'
 import {
   recordWebSessionFocusIntent,
@@ -58,14 +59,32 @@ function launchSeedOptions(
   owner: Pick<StructuredAgentSessionLaunchIntent, 'target'>,
   agent: TuiAgent,
   hostSeedOptions: LaunchSeed,
-  resumeFrom?: StructuredAgentSessionResumeSource
+  resumeFrom?: StructuredAgentSessionResumeSource,
+  worktreeId?: string
 ): { seedOptions?: Readonly<Record<string, string>> } {
+  const worktree = worktreeId ? toRuntimeWorktreeSelector(worktreeId) : undefined
+  const catalog =
+    owner.target.kind === 'local' && !resumeFrom
+      ? readHostModelCatalogSnapshot(owner.target, agent, {
+          newLaunch: true,
+          seedsModel: true,
+          ...(worktree ? { worktree } : {})
+        })
+      : undefined
+  const listedIds =
+    catalog &&
+    catalog.origin !== 'unknown' &&
+    catalog.models.length > 0 &&
+    !catalog.listingInProgress
+      ? new Set(catalog.models.map((model) => model.id))
+      : undefined
   const seedOptions =
     owner.target.kind === 'local'
       ? structuredLaunchSeedOptions(
           resumeFrom ? { ...state.settings, agentLaunchChoices: undefined } : state.settings,
           agent,
-          resumeFrom ? 'configured' : 'chat'
+          resumeFrom ? 'configured' : 'chat',
+          listedIds ? (model) => listedIds.has(model) : undefined
         )
       : resumeFrom
         ? undefined
@@ -147,7 +166,9 @@ function buildStructuredAgentSessionLaunchIntent(
       ...(tabId ? { tabId } : {}),
       randomUuid: createNonSecureContextUuid
     }),
-    ...(forkFrom ? {} : launchSeedOptions(state, owner, agent, hostSeedOptions, resumeFrom))
+    ...(forkFrom
+      ? {}
+      : launchSeedOptions(state, owner, agent, hostSeedOptions, resumeFrom, worktreeId))
   }
 }
 
@@ -243,6 +264,13 @@ export function restoreStructuredAgentSessionLaunchIntent(args: {
         ? args.seedOptions
           ? { seedOptions: args.seedOptions }
           : {}
-        : launchSeedOptions(state, { target }, args.agent, args.seedOptions, args.resumeFrom))
+        : launchSeedOptions(
+            state,
+            { target },
+            args.agent,
+            args.seedOptions,
+            args.resumeFrom,
+            args.worktreeId
+          ))
   }
 }

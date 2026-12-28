@@ -150,3 +150,126 @@ describe('other agents ignore remembered chat picks', () => {
     })
   })
 })
+
+describe('Kimi interactive chat model memory', () => {
+  const pickModelWithEffort = (model: string, effort: string) => [
+    { modelId: model, optionId: 'model', value: model },
+    { modelId: model, optionId: 'effort', value: effort }
+  ]
+
+  it('persists only model and effort picks under kimi.interactive and seeds chat launches with them', () => {
+    const saved = applyNativeChatSessionOptionSettingsMutation(
+      {},
+      {
+        type: 'apply-picks',
+        agent: 'kimi',
+        picks: [
+          ...pickModelWithEffort('kimi-code/k3.2-flash', 'max'),
+          { modelId: 'nas-mmx/kimi-k3.1-pro', optionId: 'fastMode', value: true },
+          ...pickModelWithEffort('nas-mmx/kimi-k3.1-pro', 'low')
+        ]
+      }
+    )
+    const settings = { nativeChatSessionOptions: saved ?? undefined }
+    expect(saved?.kimi?.interactive).toMatchObject({ model: 'nas-mmx/kimi-k3.1-pro' })
+    expect(
+      saved?.kimi?.interactive?.valuesByModel?.['nas-mmx/kimi-k3.1-pro']?.fastMode
+    ).toBeUndefined()
+    expect(structuredLaunchSeedOptions(settings, 'kimi', 'chat')).toEqual({
+      model: 'nas-mmx/kimi-k3.1-pro',
+      effort: 'low',
+      permissionMode: 'ask'
+    })
+    expect(structuredLaunchSeedOptions(settings, 'kimi', 'configured')).toEqual({
+      permissionMode: 'ask'
+    })
+    expect(agentPickerChoiceSeeds('kimi', settings, 'chat').structured.model).toBe(
+      'nas-mmx/kimi-k3.1-pro'
+    )
+  })
+
+  it('prefers an explicit Settings > Agents model and skips remembered models missing from the catalog', () => {
+    const saved = applyNativeChatSessionOptionSettingsMutation(
+      {},
+      {
+        type: 'apply-picks',
+        agent: 'kimi',
+        picks: pickModelWithEffort('nas-mmx/kimi-k3.1-pro', 'low')
+      }
+    )
+    const settings = {
+      nativeChatSessionOptions: saved ?? undefined,
+      agentLaunchChoices: { kimi: { model: 'kimi-code/k3.2-flash', options: { effort: 'high' } } }
+    }
+    expect(structuredLaunchSeedOptions(settings, 'kimi', 'chat')).toEqual({
+      model: 'kimi-code/k3.2-flash',
+      effort: 'high',
+      permissionMode: 'ask'
+    })
+
+    const openSettings = {
+      nativeChatSessionOptions: saved ?? undefined,
+      agentLaunchChoices: { kimi: { options: { effort: 'medium' } } }
+    }
+    expect(
+      structuredLaunchSeedOptions(
+        openSettings,
+        'kimi',
+        'chat',
+        (model) => model !== 'nas-mmx/kimi-k3.1-pro'
+      )
+    ).toEqual({ effort: 'medium', permissionMode: 'ask' })
+    expect(
+      structuredLaunchSeedOptions(
+        openSettings,
+        'kimi',
+        'chat',
+        (model) => model === 'nas-mmx/kimi-k3.1-pro'
+      )
+    ).toEqual({ model: 'nas-mmx/kimi-k3.1-pro', effort: 'medium', permissionMode: 'ask' })
+  })
+
+  it.each([
+    ['omp', 'provider/omp-model'],
+    ['opencode', 'provider/oc-model'],
+    ['minimax-code', 'minimax-model:high@channel-a']
+  ] as const)(
+    'remembers model and effort for %s new chats when Settings leaves model open',
+    (agent, model) => {
+      const saved = applyNativeChatSessionOptionSettingsMutation(
+        {},
+        {
+          type: 'apply-picks',
+          agent,
+          picks: [
+            { modelId: model, optionId: 'model', value: model },
+            { modelId: model, optionId: 'effort', value: 'high' }
+          ]
+        }
+      )
+      expect(saved?.[agent]?.interactive?.model).toBe(model)
+      expect(
+        structuredLaunchSeedOptions({ nativeChatSessionOptions: saved ?? undefined }, agent, 'chat')
+      ).toEqual({
+        model,
+        effort: 'high',
+        permissionMode: 'ask'
+      })
+    }
+  )
+
+  it('leaves non-whitelist agents off the interactive record', () => {
+    const saved = applyNativeChatSessionOptionSettingsMutation(
+      {},
+      {
+        type: 'apply-picks',
+        agent: 'kilo',
+        picks: pickModelWithEffort('provider/model-x', 'high')
+      }
+    )
+    expect(saved?.kilo?.interactive).toBeUndefined()
+    expect(
+      structuredLaunchSeedOptions({ nativeChatSessionOptions: saved ?? undefined }, 'kilo', 'chat')
+    ).toEqual({ permissionMode: 'ask' })
+  })
+})

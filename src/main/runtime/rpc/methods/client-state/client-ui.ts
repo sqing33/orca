@@ -19,6 +19,7 @@ import { assertTeamAllowsBots, botsBlockedByTeam } from '../../../../bots/access
 import { withoutSendCheckedEffortPicks } from '../../../../native-chat/agent-session-wire/options/send-checked-effort-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
 import { omitChatNamingForNonDesktopCaller } from '../../../client/settings/runtime-client-settings-shape'
+import { remembersInteractiveChatPicks } from '../../../../../shared/native-chat/input/native-chat-session-options'
 import { isAgentRpcCaller } from '../../callers/rpc-caller-identity'
 import {
   NativeChatSessionOptionsMutation,
@@ -225,7 +226,7 @@ export const CLIENT_UI_METHODS = [
       const mutation = withoutSendCheckedEffortPicks(params)
       if (mutation.type === 'apply-picks' && mutation.sessionId && mutation.picks.length) {
         const bot = await keepSessionPicksOnBot(runtime.bots, mutation)
-        if (!bot && mutation.agent === 'codex') {
+        if (!bot && remembersInteractiveChatPicks(mutation.agent)) {
           runtime.updateClientNativeChatSessionOptions(mutation)
         }
       }
