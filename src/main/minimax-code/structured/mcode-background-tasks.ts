@@ -209,18 +209,18 @@ export class McodeBackgroundTasks {
   /** Returns whether the task stays worth watching. */
   private apply(task: TrackedMcodeBackgroundTask, detail: McodeRecord): boolean {
     const at = this.now()
-    const status = asInt(detail.status)
-    const outcome = status === undefined ? undefined : MCODE_BACKGROUND_TASK_OUTCOMES[status]
-    if (outcome !== undefined || asInt(detail.ended_at) !== undefined) {
-      this.end(task, outcome ?? 'unknown', at)
-      return false
-    }
     const command = asString(detail.command)
-    // A task this tracker never saw start is a command only when its detail says so; subagent tasks stay with the subagent tracker.
+    // A task this tracker never saw start is a command only when its detail says so; subagent tasks emit no command edges here.
     if (!task.fromBash && command === undefined) {
       task.foreign = true
       clearTimeout(task.pollTimer)
       task.pollTimer = undefined
+      return false
+    }
+    const status = asInt(detail.status)
+    const outcome = status === undefined ? undefined : MCODE_BACKGROUND_TASK_OUTCOMES[status]
+    if (outcome !== undefined || asInt(detail.ended_at) !== undefined) {
+      this.end(task, outcome ?? 'unknown', at)
       return false
     }
     const description = asString(detail.display_name)

@@ -1,6 +1,6 @@
 // Transport helpers for MiniMax Code child sessions: message pages, status, stop and transcript facts.
 
-import { asInt, asRecord, asString } from '../app-server/protocol'
+import { asInt, asRecord, asString, type McodeRecord } from '../app-server/protocol'
 import {
   McodeSessionMessagesSchema,
   type McodeSessionMessage
@@ -21,17 +21,50 @@ import {
 import { deriveToolInputPreview } from '../../../shared/agent-hook-listener/tool-input-preview'
 import type { AgentChildWorkOperation } from '../../../shared/agent-status/child-work/agent-status-child-work'
 
-export async function fetchMcodeChildMessages(
+export function fetchMcodeChildMessages(
   connection: McodeSubagentsConnection,
   childId: string
 ): Promise<readonly McodeSessionMessage[] | undefined> {
+  return fetchMcodeSessionMessages(connection, childId, MCODE_POLL_MAX_PAGES)
+}
+
+export function fetchMcodeParentMessages(
+  connection: McodeSubagentsConnection,
+  parentId: string,
+  maxPages = 2
+): Promise<readonly McodeSessionMessage[] | undefined> {
+  return fetchMcodeSessionMessages(connection, parentId, maxPages).catch(() => undefined)
+}
+
+export async function fetchMcodeTaskDetail(
+  connection: McodeSubagentsConnection,
+  parentId: string,
+  taskId: string
+): Promise<McodeRecord | undefined> {
+  try {
+    const raw = await connection.call({
+      method: 'GET',
+      path: `/session/${encodeURIComponent(parentId)}/background-tasks/${encodeURIComponent(taskId)}`,
+      timeoutMs: MCODE_POLL_TIMEOUT_MS
+    })
+    return asRecord(asRecord(raw)?.task)
+  } catch {
+    return undefined
+  }
+}
+
+async function fetchMcodeSessionMessages(
+  connection: McodeSubagentsConnection,
+  sessionId: string,
+  maxPages: number
+): Promise<readonly McodeSessionMessage[] | undefined> {
   let before: string | undefined
   let messages: McodeSessionMessage[] = []
-  for (let page = 0; page < MCODE_POLL_MAX_PAGES; page += 1) {
+  for (let page = 0; page < maxPages; page += 1) {
     const query = `limit=${MCODE_POLL_PAGE_SIZE}${before ? `&before=${encodeURIComponent(before)}` : ''}`
     const raw = await connection.call({
       method: 'GET',
-      path: `/session/${encodeURIComponent(childId)}/message?${query}`,
+      path: `/session/${encodeURIComponent(sessionId)}/message?${query}`,
       timeoutMs: MCODE_POLL_TIMEOUT_MS
     })
     const parsed = McodeSessionMessagesSchema.safeParse(raw)

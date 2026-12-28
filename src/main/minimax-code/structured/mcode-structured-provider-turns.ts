@@ -69,6 +69,7 @@ export class McodeProviderTurnWatcher {
     }
     if (event.type === 'background_task.updated') {
       this.session.backgroundTasks.noteUpdated(event.taskId)
+      this.session.subagents.noteBackgroundTaskUpdated(event.taskId)
     }
   }
 
@@ -229,6 +230,7 @@ export class McodeProviderTurnWatcher {
       session.lane.apply(events)
     }
     session.backgroundTasks.observeFrame(event)
+    session.subagents.observeFrame(event)
     if (session.translator.isActive) {
       session.permissions.kick()
     } else {

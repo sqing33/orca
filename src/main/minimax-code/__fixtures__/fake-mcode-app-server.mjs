@@ -511,20 +511,19 @@ function handleFrame(frame) {
     }
     return respondJson(frame, { messages, has_more: false })
   }
-  if (method === 'GET' && /^\/session\/[^/]+\/background-tasks$/.test(path)) {
-    const sessionId = decodeURIComponent(path.split('/')[2])
-    const items = [...backgroundCommands.entries()]
-      .filter(([, task]) => task.sessionId === sessionId)
-      .map(([taskId, task]) => backgroundCommandRow(taskId, task))
-    return respondJson(frame, { items })
-  }
-  if (method === 'GET' && /^\/session\/[^/]+\/background-tasks\/[^/]+$/.test(path)) {
-    const taskId = decodeURIComponent(path.split('/')[4])
-    const task = backgroundCommands.get(taskId)
-    if (!task) {
-      return respondJson(frame, { error: 'not found' }, 404)
-    }
-    return respondJson(frame, { task: backgroundCommandRow(taskId, task) })
+  if (
+    subagents.handleRoute({
+      method,
+      path,
+      frame,
+      respondJson,
+      sessions,
+      sessionRow,
+      backgroundCommands,
+      backgroundCommandRow
+    })
+  ) {
+    return
   }
   if (method === 'POST' && /^\/session\/[^/]+\/background-tasks\/[^/]+\/stop$/.test(path)) {
     const parts = path.split('/')

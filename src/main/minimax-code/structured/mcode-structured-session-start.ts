@@ -37,6 +37,7 @@ import type { McodeSessionAdapterDeps } from './mcode-structured-session-adapter
 import type { McodePermissionMode, McodeSession } from './mcode-structured-session-state'
 import { reattachMcodeTurn } from '../relay/mcode-relay-reattach'
 import { mcodeStartFailure } from './mcode-structured-session-teardown'
+import { refreshMcodeSkills } from './mcode-structured-skills'
 
 export async function resolveMcodeStartLaunch(
   resolveLaunch: (input: {
@@ -119,6 +120,8 @@ export async function startMcodeSession(
   }
   session.providerTurns.start()
   void session.backgroundTasks.hydrate()
+  void session.subagents.hydrate()
+  void refreshMcodeSkills(session)
   if (reattached) {
     await waitStart(session, reattachMcodeTurn(session, keptWork, signal), signal)
   }

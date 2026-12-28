@@ -532,3 +532,25 @@ describe('McodeStructuredSessionAdapter', () => {
     await closeQuietly(adapter)
   })
 })
+
+describe('McodeStructuredSessionAdapter skill commands', () => {
+  it('reports enabled non-colliding skills from /runtime/skills through readCommands and refreshCommands', async () => {
+    const { adapter } = await setup()
+    try {
+      await adapter.refreshCommands?.('session-1')
+      const commands = adapter.readCommands?.('session-1')
+      expect(commands).toHaveLength(1)
+      expect(commands?.[0]).toMatchObject({
+        name: 'fake-skill',
+        kind: 'skill',
+        description: 'Fake loaded skill',
+        path: '/tmp/skills/fake-skill/SKILL.md'
+      })
+      const cached = adapter.readCommands?.('session-1')
+      await adapter.refreshCommands?.('session-1')
+      expect(adapter.readCommands?.('session-1')).toBe(cached)
+    } finally {
+      await closeQuietly(adapter)
+    }
+  })
+})

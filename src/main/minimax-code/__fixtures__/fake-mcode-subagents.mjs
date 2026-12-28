@@ -14,6 +14,7 @@ export function createFakeSubagents() {
       taskId,
       subTurnId,
       description,
+      createdAt: Date.now(),
       polls: 0,
       stopped: false,
       finished: false,
@@ -150,5 +151,95 @@ export function createFakeSubagents() {
     return child.stopped ? 3 : child.finished ? 0 : 1
   }
 
-  return { children, spawn, messages, statusType }
+  function subagentRow(taskId, sessionId, child, childId) {
+    const s = statusType(childId)
+    return {
+      task_id: taskId,
+      owner_session_id: sessionId,
+      display_name: child.description,
+      status: s === 3 ? 5 : s === 0 ? 3 : 1,
+      is_deleted: false,
+      created_at: child.createdAt ?? 1,
+      updated_at: Date.now(),
+      started_at: child.createdAt ?? 1,
+      ...(s !== 1 ? { ended_at: Date.now() } : {})
+    }
+  }
+
+  function handleRoute(input) {
+    const { method, path, frame, respondJson, sessions, sessionRow } = input
+    const clean = path.split('?')[0]
+    if (method === 'GET' && /^\/agent\/[^/]+\/session\/tree$/.test(clean)) {
+      const agentName = decodeURIComponent(path.split('/')[2])
+      const roots = []
+      for (const [id, value] of sessions) {
+        const base = sessionRow(id, value.workspace).session
+        if ((base.agent_name ?? 'mavis') !== agentName) {
+          continue
+        }
+        const child_sessions = [...children.entries()]
+          .filter(([, child]) => child.parentSessionId === id)
+          .map(([childId, child]) => ({
+            session_id: childId,
+            agent_name: 'explore',
+            title: child.description,
+            created_at: child.createdAt ?? 1,
+            status: { status_type: statusType(childId) ?? 1 },
+            session_kind: 2
+          }))
+        roots.push({ session: base, child_sessions })
+      }
+      respondJson(frame, { sessions: roots, has_more: false })
+      return true
+    }
+    if (method === 'GET' && /^\/session\/[^/]+\/background-tasks$/.test(clean)) {
+      const sessionId = decodeURIComponent(clean.split('/')[2])
+      const items = [...input.backgroundCommands.entries()]
+        .filter(([, task]) => task.sessionId === sessionId)
+        .map(([taskId, task]) => input.backgroundCommandRow(taskId, task))
+      for (const [childId, child] of children) {
+        if (child.parentSessionId === sessionId && !child.stopped && !child.finished) {
+          items.push(subagentRow(child.taskId, sessionId, child, childId))
+        }
+      }
+      respondJson(frame, { items })
+      return true
+    }
+    if (method === 'GET' && /^\/session\/[^/]+\/background-tasks\/[^/]+$/.test(clean)) {
+      const taskId = decodeURIComponent(clean.split('/')[4])
+      const task = input.backgroundCommands.get(taskId)
+      if (task) {
+        respondJson(frame, { task: input.backgroundCommandRow(taskId, task) })
+        return true
+      }
+      const entry = [...children.entries()].find(([, child]) => child.taskId === taskId)
+      if (!entry) {
+        respondJson(frame, { error: 'not found' }, 404)
+        return true
+      }
+      respondJson(frame, {
+        task: subagentRow(taskId, entry[1].parentSessionId, entry[1], entry[0])
+      })
+      return true
+    }
+    if (method === 'GET' && (clean === '/runtime/skills' || clean === '/skills')) {
+      respondJson(frame, {
+        skills: [
+          {
+            name: 'fake-skill',
+            description: 'Fake loaded skill',
+            enabled: true,
+            location_uri: 'files:///tmp/skills/fake-skill/SKILL.md'
+          },
+          { name: 'disabled-skill', description: 'Disabled skill', enabled: false },
+          { name: 'model', description: 'Collides with model command', enabled: true }
+        ],
+        has_more: false
+      })
+      return true
+    }
+    return false
+  }
+
+  return { children, spawn, messages, statusType, handleRoute }
 }

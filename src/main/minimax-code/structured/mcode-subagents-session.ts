@@ -13,6 +13,7 @@ export function openMcodeSubagents(input: {
   acquire: StructuredAgentSessionAcquireInput
   deps: Pick<McodeSessionDeps, 'logger' | 'onChildWorkEvidence'>
   nativeSessionId: () => string
+  agentName?: () => string
   lane: JsonlRpcTimelineLane
 }): McodeSubagents {
   const { connection, acquire, deps, nativeSessionId, lane } = input
@@ -27,6 +28,7 @@ export function openMcodeSubagents(input: {
     connection: client,
     sessionId,
     nativeSessionId,
+    ...(input.agentName ? { agentName: input.agentName } : {}),
     apply: (events) => lane.apply(events),
     onEvidence: (evidence) => deps.onChildWorkEvidence?.(sessionId, evidence, acquire.events),
     onDiagnostic: (message) =>

@@ -122,6 +122,7 @@ export class McodeSession {
       acquire: input,
       deps: this.deps,
       nativeSessionId: () => this.nativeSessionId,
+      agentName: () => this.agentName,
       lane: this.lane
     })
     this.backgroundTasks = openMcodeBackgroundTasks({

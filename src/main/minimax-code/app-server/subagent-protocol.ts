@@ -96,6 +96,7 @@ export function readMcodeTaskSpawn(
   args: unknown,
   result: unknown
 ): McodeTaskSpawn | undefined {
+  const record = asRecord(typeof result === 'string' ? decodeJsonText(result) : result)
   const details = taskResultDetails(result)
   const childSessionId = asString(details?.sub_session_id) ?? taskResultSessionId(result)
   if (!childSessionId) {
@@ -103,7 +104,8 @@ export function readMcodeTaskSpawn(
   }
   const input = asRecord(args)
   const subTurnId = asString(details?.sub_turn_id)
-  const taskId = asString(details?.task_id)
+  const taskId =
+    asString(details?.task_id) ?? asString(record?.task_id) ?? taskResultAttr(result, 'task_id')
   const agentName = asString(input?.agent_name) ?? asString(details?.agent_name)
   const agentDisplayName = asString(details?.agent_display_name)
   const description = asString(input?.description)
@@ -122,6 +124,111 @@ export function readMcodeTaskSpawn(
   }
 }
 
+export type McodeTaskAppendInfo = {
+  toolCallId: string
+  taskId: string
+  parentTaskId?: string
+  childSessionId?: string
+  description?: string
+  accepted: boolean
+}
+
+export function readMcodeTaskAppend(
+  toolCallId: string,
+  args: unknown,
+  result: unknown
+): McodeTaskAppendInfo | undefined {
+  const input = asRecord(args)
+  const parentTaskId = asString(input?.task_id) ?? asString(input?.taskId)
+  const record = asRecord(typeof result === 'string' ? decodeJsonText(result) : result)
+  const details = asRecord(record?.details)
+  const resultText = typeof result === 'string' ? result : contentText(record?.content)
+  const xmlTaskId = resultText
+    ? /<task_append[^>]*\btask_id="([^"]+)"/u.exec(resultText)?.[1]
+    : undefined
+  const taskId = asString(details?.task_id) ?? asString(details?.taskId) ?? xmlTaskId
+  if (!taskId) {
+    return undefined
+  }
+  const xmlRefused = resultText !== undefined && /accepted="false"/u.test(resultText)
+  const accepted = details?.accepted !== false && !xmlRefused
+  const childSessionId = asString(details?.sub_session_id) ?? asString(details?.session_id)
+  const description = asString(input?.description)
+  return {
+    toolCallId,
+    taskId,
+    ...(parentTaskId ? { parentTaskId } : {}),
+    ...(childSessionId ? { childSessionId } : {}),
+    ...(description ? { description } : {}),
+    accepted
+  }
+}
+
+export type McodeTaskInfo = {
+  taskId: string
+  childSessionId?: string
+  parentTaskId?: string
+  status?: string
+  description?: string
+  agentName?: string
+}
+
+export function readMcodeTaskQueryInfo(args: unknown, result: unknown): McodeTaskInfo[] {
+  const record = asRecord(typeof result === 'string' ? decodeJsonText(result) : result)
+  const details = asRecord(record?.details)
+  const rawRows = Array.isArray(details?.tasks)
+    ? details.tasks
+    : details?.task !== undefined
+      ? [details.task]
+      : []
+  const rows: McodeTaskInfo[] = []
+  for (const raw of rawRows) {
+    const item = asRecord(raw)
+    const taskId = asString(item?.task_id) ?? asString(item?.taskId)
+    if (!taskId) {
+      continue
+    }
+    const childSessionId =
+      asString(item?.session_id) ?? asString(item?.sub_session_id) ?? asString(item?.sessionId)
+    const kind = asString(item?.kind)
+    if (!childSessionId && kind !== 'subagent') {
+      continue
+    }
+    const parentTaskId = asString(item?.parent_task_id) ?? asString(item?.parentTaskId)
+    const status = asString(item?.status)
+    const description = asString(item?.description)
+    const agentName = asString(item?.agent_name) ?? asString(item?.agentName)
+    rows.push({
+      taskId,
+      ...(childSessionId ? { childSessionId } : {}),
+      ...(parentTaskId ? { parentTaskId } : {}),
+      ...(status ? { status } : {}),
+      ...(description ? { description } : {}),
+      ...(agentName ? { agentName } : {})
+    })
+  }
+  if (rows.length > 0) {
+    return rows
+  }
+  // Fallback for text-only task_query replies: pair the asked task_id with session_id="...".
+  const input = asRecord(args)
+  const askedTaskId = asString(input?.task_id) ?? asString(input?.taskId)
+  const resultText = typeof result === 'string' ? result : contentText(record?.content)
+  const childSessionId = resultText
+    ? /session_id=([A-Za-z0-9_-]+)/u.exec(resultText)?.[1]
+    : undefined
+  const statusMatch = resultText ? /\[subagent\/([a-z_-]+)\]/u.exec(resultText)?.[1] : undefined
+  return askedTaskId && childSessionId
+    ? [
+        {
+          taskId: askedTaskId,
+          childSessionId,
+          ...(statusMatch ? { status: statusMatch } : {})
+        }
+      ]
+    : []
+}
+
 function taskResultDetails(result: unknown): McodeRecord | undefined {
   const parsed = typeof result === 'string' ? decodeJsonText(result) : result
   const record = asRecord(parsed)
@@ -133,7 +240,12 @@ function taskResultDetails(result: unknown): McodeRecord | undefined {
 }
 
 function taskResultSessionId(result: unknown): string | undefined {
-  const text = typeof result === 'string' ? result : contentText(asRecord(result)?.content)
-  const match = text ? /<task_background[^>]*\bsession_id="([^"]+)"/u.exec(text) : null
-  return match?.[1]
+  return taskResultAttr(result, 'session_id')
+}
+
+function taskResultAttr(result: unknown, attr: string): string | undefined {
+  const record = asRecord(typeof result === 'string' ? decodeJsonText(result) : result)
+  const text = typeof result === 'string' ? result : contentText(record?.content)
+  const re = new RegExp(`<task_background[^>]*\\b${attr}="([^"]+)"`, 'u')
+  return text ? re.exec(text)?.[1] : undefined
 }

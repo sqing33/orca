@@ -32,6 +32,7 @@ export type McodeSubagentsDeps = {
   connection: McodeSubagentsConnection
   sessionId: string
   nativeSessionId: () => string
+  agentName?: () => string
   apply: (events: ProviderTimelineEvent[]) => void
   onEvidence: (evidence: AgentChildWorkEvidence[]) => void
   onDiagnostic?: (message: string) => void
@@ -75,6 +76,8 @@ export type McodeChild = {
   tools: Map<string, McodeChildTool>
   publishedLive?: string
   statusObserved: boolean
+  restartPending?: boolean
+  baselineMsgIds?: ReadonlySet<string>
 }
 
 export const MCODE_SUBAGENT_OUTCOMES: Record<

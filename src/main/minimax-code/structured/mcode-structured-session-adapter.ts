@@ -31,6 +31,7 @@ import {
   mcodeAcquireFailure
 } from './mcode-structured-session-teardown'
 import { dispatchMcodeMessage } from './mcode-structured-turn-start'
+import { mcodeSkillReads } from './mcode-structured-skills'
 import {
   applyMcodePermissionMode,
   isUnsupportedMcodePermissionMode
@@ -226,6 +227,8 @@ export class McodeStructuredSessionAdapter implements StructuredAgentSessionAdap
     cancelMcodeTurn(this.sessions, input)
 
   supportsTurnInterrupt = (sessionId: string): boolean => this.sessions.has(sessionId)
+  readCommands = (id: string) => mcodeSkillReads.read(this.sessions.get(id))
+  refreshCommands = (id: string) => mcodeSkillReads.refresh(this.sessions.get(id))
 
   backgroundTaskStops = mcodeBackgroundTaskStops(this.sessions)
   stopBackgroundTasks = stopMcodeBackgroundTasks(this.sessions)
