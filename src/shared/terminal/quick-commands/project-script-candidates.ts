@@ -51,7 +51,7 @@ export function projectScriptDescriptionFromHeader(header: string | undefined): 
     return undefined
   }
   for (const line of header.split(/\r?\n/).slice(0, 4)) {
-    const match = line.trim().match(/^(?:#|\/\/)\s*(?:description|desc)\s*[:：]\s*(.+)$/i)
+    const match = line.trim().match(/^(?:#|\/\/)\s*(?:description|desc)\s*[:\uFF1A]\s*(.+)$/i)
     if (!match) {
       continue
     }

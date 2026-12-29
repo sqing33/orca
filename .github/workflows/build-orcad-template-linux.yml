@@ -1,6 +1,6 @@
 # 用当前仓库的代码构建 Linux 单 target 的 orcad 部署模板，并发布到本仓库 Releases 的 latest。
 # macOS/Windows 安装包脚本通过 scripts/fetch-orcad-template.mjs 拉取这份模板。
-name: Build Linux orcad template
+name: Build Linux Orcad Template
 
 on:
   workflow_dispatch:

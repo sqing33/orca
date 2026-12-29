@@ -15,7 +15,8 @@ export type ReasoningSegment = {
   readonly complete: boolean
 }
 
-const SENTENCE_BOUNDARY = /[^。！？!?;\n]*[。！？!?;\n]+|[^。！？!?;\n]+/g
+const SENTENCE_BOUNDARY =
+  /[^\u3002\uff01\uff1f!?;\n]*[\u3002\uff01\uff1f!?;\n]+|[^\u3002\uff01\uff1f!?;\n]+/g
 
 export function splitSentences(text: string): readonly ReasoningSegment[] {
   const segments: ReasoningSegment[] = []
@@ -32,7 +33,7 @@ export function splitSentences(text: string): readonly ReasoningSegment[] {
       text: match[0],
       start,
       end,
-      complete: /[。！？!?;\n]$/.test(match[0])
+      complete: /[\u3002\uff01\uff1f!?;\n]$/.test(match[0])
     })
   }
   return segments

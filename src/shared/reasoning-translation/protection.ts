@@ -16,17 +16,17 @@ const SHELL_LINE =
   /^(?:\$\s*)?(?:(?:npm|pnpm|yarn)\s+(?:run|test|ci|install|add|remove|uninstall|build|start)\b|git\s+(?:status|diff|log|fetch|pull|push|show|branch|checkout|switch|commit|add)\b|(?:curl|wget)\s+-)/
 const SHELL_PROSE =
   /\b(?:and|then|before|after|because|please|shows|prints|returns|failed|succeeded|should|will|can|is|are)\b/
-const QUOTED_PATH = /^("|'|“)(?:[A-Za-z]:[\\/]|\\\\|~?\/|\.\.?\/)/
+const QUOTED_PATH = /^("|'|\u201c)(?:[A-Za-z]:[\\/]|\\\\|~?\/|\.\.?\/)/
 const PATH_TOKEN =
-  /^(?:https?:\/\/|file:\/\/|[A-Za-z]:[\\/]|\\\\|~?\/|\.\.?\/)[^\s<>"'`，。！？；：、]+/
+  /^(?:https?:\/\/|file:\/\/|[A-Za-z]:[\\/]|\\\\|~?\/|\.\.?\/)[^\s<>"'`\uff0c\u3002\uff01\uff1f\uff1b\uff1a\u3001]+/
 const FILE_NAME =
   /^[\w@.-]+\.(?:[cm]?js|jsx|tsx?|jsonl?|ya?ml|toml|ini|env|md|py|sh|ps1|cmd|bat|exe|lock|go|rs|cpp|sql|html|css|txt|zstd|png|jpe?g|svg)(?![\w.])/i
-const TRAILING_PUNCTUATION = /[.,;:!?，。！？；：、]+$/
-const CJK_SLASH_PAIRS = /和\/或|输入\/输出|入力\/出力/g
+const TRAILING_PUNCTUATION = /[.,;:!?\uff0c\u3002\uff01\uff1f\uff1b\uff1a\u3001]+$/
+const CJK_SLASH_PAIRS = /\u548c\/\u6216|\u8f93\u5165\/\u8f93\u51fa|\u5165\u529b\/\u51fa\u529b/g
 const EXTENSION_BEFORE_PROSE =
-  /\.(?:[cm]?js|jsx|tsx?|jsonl?|ya?ml|toml|ini|env|md|py|sh|ps1|cmd|bat|exe|lock|go|rs|cpp|sql|html|css|txt|zstd|png|jpe?g|svg)(?=(?:然后|接着|并且|之后|後に|してから)[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2,}$)/iu
+  /\.(?:[cm]?js|jsx|tsx?|jsonl?|ya?ml|toml|ini|env|md|py|sh|ps1|cmd|bat|exe|lock|go|rs|cpp|sql|html|css|txt|zstd|png|jpe?g|svg)(?=(?:\u7136\u540e|\u63a5\u7740|\u5e76\u4e14|\u4e4b\u540e|\u5f8c\u306b|\u3057\u3066\u304b\u3089)[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2,}$)/iu
 const COMMAND =
-  /^(?:(?:npm|pnpm|yarn)\s+(?:run\s+[\w:.-]+|test|ci|install|build|start)|git\s+(?:status|diff|log|fetch|pull|push|show|branch)|(?:python3?|node)\s+[\w./\\:-]+\.(?:py|[cm]?js))(?=$|[\s.,;:!?，。！？；：、)]|--)(?:[ \t]+(?:--?[\w-]+(?:=[\w./\\:@=-]+)?|--|"[^"\r\n]*"|'[^'\r\n]*'))*/
+  /^(?:(?:npm|pnpm|yarn)\s+(?:run\s+[\w:.-]+|test|ci|install|build|start)|git\s+(?:status|diff|log|fetch|pull|push|show|branch)|(?:python3?|node)\s+[\w./\\:-]+\.(?:py|[cm]?js))(?=$|[\s.,;:!?\uff0c\u3002\uff01\uff1f\uff1b\uff1a\u3001)]|--)(?:[ \t]+(?:--?[\w-]+(?:=[\w./\\:@=-]+)?|--|"[^"\r\n]*"|'[^'\r\n]*'))*/
 
 const BALANCED_DELIMITERS = [
   ['(', ')'],
