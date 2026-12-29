@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useIntlLocale } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { ReasoningTranslationCache } from '../../../../../../../shared/reasoning-translation/cache'
 import { reasoningTranslationCacheKey } from '../../../../../../../shared/reasoning-translation/cache-key'
@@ -12,7 +13,6 @@ import {
 import {
   REASONING_TRANSLATION_MAX_REQUEST_CHARS,
   resolveReasoningTranslationTargetLanguage,
-  type ReasoningTranslationResult,
   type ReasoningTranslationTargetLanguage
 } from '../../../../../../../shared/reasoning-translation/types'
 import {
@@ -198,7 +198,9 @@ export function useNativeChatReasoningTranslation(input: {
           const controller = new AbortController()
           abortRef.current = controller
           try {
-            const result = await callRuntimeRpc<ReasoningTranslationResult>(
+            const result = await callRuntimeRpc<
+              RpcResultByMethod['reasoningTranslation.translate']
+            >(
               latest.target,
               'reasoningTranslation.translate',
               { text: plan.text, targetLanguage: latest.targetLanguage },

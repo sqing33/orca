@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useId, useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -78,7 +79,7 @@ export function ReasoningTranslationProviderSetting({
     let cancelled = false
     setProvider({ state: 'loading' })
     setProviderError(null)
-    void callRuntimeRpc<ReasoningTranslationProviderStatus>(
+    void callRuntimeRpc<RpcResultByMethod['reasoningTranslation.provider.status']>(
       target,
       'reasoningTranslation.provider.status',
       undefined,
@@ -114,7 +115,7 @@ export function ReasoningTranslationProviderSetting({
     setSaving(true)
     setProviderError(null)
     try {
-      const status = await callRuntimeRpc<ReasoningTranslationProviderStatus>(
+      const status = await callRuntimeRpc<RpcResultByMethod['reasoningTranslation.provider.set']>(
         target,
         'reasoningTranslation.provider.set',
         {
@@ -137,7 +138,7 @@ export function ReasoningTranslationProviderSetting({
     setSaving(true)
     setProviderError(null)
     try {
-      const status = await callRuntimeRpc<ReasoningTranslationProviderStatus>(
+      const status = await callRuntimeRpc<RpcResultByMethod['reasoningTranslation.provider.clear']>(
         target,
         'reasoningTranslation.provider.clear',
         undefined,
