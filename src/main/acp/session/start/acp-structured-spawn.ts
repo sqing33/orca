@@ -128,6 +128,7 @@ export async function spawnAcpStructuredConnection(input: {
           await relayed.managed.close().catch(() => undefined)
         }
         const fullAccess = launchPermission.permission === 'full-access'
+        let notificationConnection: AcpStructuredConnection | undefined
         const connectionOptions = {
           ...(relayed ? { relayed } : {}),
           ...acpConnectionProtocolOptions(spec),
@@ -148,6 +149,17 @@ export async function spawnAcpStructuredConnection(input: {
               slot.lane?.apply(slot.lane.translator.notification(method, sent, now()))
               if (!slot.reattaching) {
                 input.getSession()?.turns?.syncQueueBoundary()
+                spec.dialect.afterNotification?.(method, sent, {
+                  requestExtension: (extensionMethod, extensionParams) =>
+                    notificationConnection?.requestExtension(extensionMethod, extensionParams) ??
+                    Promise.resolve(undefined),
+                  emit: (extensionMethod, extensionParams) =>
+                    whenLane(() => {
+                      slot.lane?.apply(
+                        slot.lane.translator.notification(extensionMethod, extensionParams, now())
+                      )
+                    })
+                })
               }
             }),
           onDiagnostic: (message: string) =>
@@ -291,6 +303,7 @@ export async function spawnAcpStructuredConnection(input: {
             return opened
           })
         )
+        notificationConnection = connection
         return {
           connection,
           launch: spawnedLaunch,

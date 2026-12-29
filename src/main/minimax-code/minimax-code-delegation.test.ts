@@ -3,7 +3,11 @@ import { acpInitializeRequest } from '../acp/protocol/acp-session-runtime-option
 import { withAcpUrlElicitation } from '../acp/requests/acp-url-elicitation'
 import { AcpTimelineTranslator } from '../acp/timeline/acp-timeline-translator'
 import { MINIMAX_CODE_ACP_DIALECT } from './minimax-code-acp-dialect'
-import { MCODE_DELEGATION_UPDATE_METHOD } from './minimax-code-delegation'
+import {
+  afterMinimaxCodeDelegationNotification,
+  MCODE_DELEGATION_TRANSCRIPT_METHOD,
+  MCODE_DELEGATION_UPDATE_METHOD
+} from './minimax-code-delegation'
 
 const ROOT = 'mvs_root'
 
@@ -166,6 +170,76 @@ describe('MiniMax Code delegation roster', () => {
     expect(acp.subagents.drainEvidence()).toHaveLength(1)
     acp.notification(MCODE_DELEGATION_UPDATE_METHOD, roster, 180)
     expect(acp.subagents.drainEvidence()).toEqual([])
+  })
+
+  it('fetches a delegated agent transcript once it ends', async () => {
+    const requests: [string, unknown][] = []
+    afterMinimaxCodeDelegationNotification(
+      MCODE_DELEGATION_UPDATE_METHOD,
+      delegation([
+        { sessionId: 'mvs_transcript', parentSessionId: ROOT, task: 'Read me', status: 'completed' }
+      ]),
+      {
+        requestExtension: async (method, params) => {
+          requests.push([method, params])
+          return { updates: [] }
+        },
+        emit: () => {}
+      }
+    )
+    expect(requests).toEqual([
+      [
+        MCODE_DELEGATION_TRANSCRIPT_METHOD,
+        { sessionId: ROOT, targetSessionId: 'mvs_transcript', limit: 200 }
+      ]
+    ])
+  })
+
+  it('replays a delegated agent transcript into its subagent view and reply', async () => {
+    const acp = translator()
+    const completed = delegation([
+      { sessionId: 'mvs_view', parentSessionId: ROOT, task: 'See me', status: 'completed' }
+    ])
+    acp.notification(
+      MCODE_DELEGATION_UPDATE_METHOD,
+      delegation([
+        { sessionId: 'mvs_view', parentSessionId: ROOT, task: 'See me', status: 'running' }
+      ]),
+      200
+    )
+    acp.notification(MCODE_DELEGATION_UPDATE_METHOD, completed, 210)
+    acp.subagents.drainEvidence()
+
+    const produced: unknown[] = []
+    let requests = 0
+    afterMinimaxCodeDelegationNotification(MCODE_DELEGATION_UPDATE_METHOD, completed, {
+      requestExtension: async () => {
+        requests += 1
+        return {
+          targetSessionId: 'mvs_view',
+          updates: [
+            {
+              sessionUpdate: 'agent_message_chunk',
+              messageId: 'm1',
+              content: { type: 'text', text: '42' }
+            }
+          ]
+        }
+      },
+      emit: (method, params) => {
+        produced.push(...acp.notification(method, params, 220))
+      }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(requests).toBe(1)
+    expect(JSON.stringify(produced)).toContain('42')
+    expect(acp.subagents.drainEvidence().at(-1)).toMatchObject({
+      type: 'ended',
+      outcome: 'succeeded',
+      lastMessage: '42'
+    })
   })
 
   it('ignores other notifications and an unreadable snapshot', () => {

@@ -6,9 +6,17 @@ import { AGENT_CHILD_WORK_LAST_MESSAGE_MAX_LENGTH } from '#shared/agent-status/c
 import { normalizeChildWorkText } from '#shared/agent-status/child-work/agent-status-child-work-value-guards'
 import { BoundedMap } from '#shared/collections/bounded-map'
 import type { NativeChatSubagentState } from '#shared/native-chat/native-chat-types'
-import type { AcpDialectNotification, AcpSubagentUpdate } from '../acp/acp-dialects/acp-dialect'
+import type {
+  AcpDialectNotification,
+  AcpNotificationFollowUp,
+  AcpSubagentUpdate
+} from '../acp/acp-dialects/acp-dialect'
+import { readAcpSessionEvent } from '../acp/protocol/acp-session-events'
 
 export const MCODE_DELEGATION_UPDATE_METHOD = 'mcode/session/delegation_update'
+export const MCODE_DELEGATION_TRANSCRIPT_METHOD = 'mcode/session/delegation/transcript'
+const MCODE_DELEGATION_TRANSCRIPT_EVENT = 'mcode/session/delegation_transcript_update'
+const TRANSCRIPT_PAGE_LIMIT = 200
 
 const memberSchema = lazyZodSchema(() =>
   z.looseObject({
@@ -119,6 +127,9 @@ export function minimaxCodeDelegationNotification(
   method: string,
   params: unknown
 ): AcpDialectNotification | undefined {
+  if (method === MCODE_DELEGATION_TRANSCRIPT_EVENT) {
+    return delegationTranscriptEvent(params)
+  }
   if (method !== MCODE_DELEGATION_UPDATE_METHOD) {
     return undefined
   }
@@ -147,4 +158,109 @@ export function minimaxCodeDelegationNotification(
     return { disposition: 'ignore' }
   }
   return { disposition: 'map', subagents: updates }
+}
+
+const transcriptReplySchema = lazyZodSchema(() =>
+  z.looseObject({
+    targetSessionId: z.string().optional(),
+    updates: z.array(z.unknown())
+  })
+)
+
+const transcriptEventSchema = lazyZodSchema(() =>
+  z.looseObject({
+    rootSessionId: z.string().trim().min(1),
+    targetSessionId: z.string().trim().min(1),
+    update: z.unknown().optional(),
+    state: z.enum(['completed', 'failed', 'stopped']).optional()
+  })
+)
+
+/** A transcript response's SessionUpdate, replayed as an update of the child's own session. */
+function delegationTranscriptEvent(params: unknown): AcpDialectNotification | undefined {
+  const parsed = transcriptEventSchema.safeParse(params)
+  if (!parsed.success) {
+    return { disposition: 'ignore' }
+  }
+  const { rootSessionId, targetSessionId, update, state } = parsed.data
+  if (update !== undefined) {
+    const event = readAcpSessionEvent({ sessionId: rootSessionId, update })
+    if (event?.kind !== 'known') {
+      return { disposition: 'ignore' }
+    }
+    return {
+      disposition: 'map',
+      child: {
+        rootSessionId,
+        agentId: targetSessionId,
+        updateOnly: true,
+        update: event.notification
+      }
+    }
+  }
+  return state === undefined
+    ? { disposition: 'ignore' }
+    : {
+        disposition: 'map',
+        child: { rootSessionId, agentId: targetSessionId, state }
+      }
+}
+
+/** Subagent ids whose transcript was requested, keyed by root and state snapshot. */
+const requestedTranscripts = new BoundedMap<string, true>({ maxEntries: 4096 })
+
+/** A delegated agent ended: fetch its transcript so its own rows and final reply fill the subagent view. */
+export function afterMinimaxCodeDelegationNotification(
+  method: string,
+  params: unknown,
+  host: AcpNotificationFollowUp
+): void {
+  if (method !== MCODE_DELEGATION_UPDATE_METHOD) {
+    return
+  }
+  const parsed = delegationSchema.safeParse(params)
+  if (!parsed.success) {
+    return
+  }
+  const { sessionId, snapshot } = parsed.data
+  const rootSessionId = snapshot.rootSessionId ?? sessionId
+  for (const member of snapshot.members) {
+    if (member.sessionId === rootSessionId) {
+      continue
+    }
+    const state = memberState(member)
+    if (state !== 'completed' && state !== 'failed' && state !== 'stopped') {
+      continue
+    }
+    const key = `${rootSessionId}|${member.sessionId}|${state}`
+    if (requestedTranscripts.has(key)) {
+      continue
+    }
+    requestedTranscripts.set(key, true)
+    void host
+      .requestExtension(MCODE_DELEGATION_TRANSCRIPT_METHOD, {
+        sessionId,
+        targetSessionId: member.sessionId,
+        limit: TRANSCRIPT_PAGE_LIMIT
+      })
+      .then((reply) => {
+        const transcript = transcriptReplySchema.safeParse(reply)
+        if (!transcript.success) {
+          return
+        }
+        for (const update of transcript.data.updates) {
+          host.emit(MCODE_DELEGATION_TRANSCRIPT_EVENT, {
+            rootSessionId,
+            targetSessionId: member.sessionId,
+            update
+          })
+        }
+        host.emit(MCODE_DELEGATION_TRANSCRIPT_EVENT, {
+          rootSessionId,
+          targetSessionId: member.sessionId,
+          state
+        })
+      })
+      .catch(() => undefined)
+  }
 }

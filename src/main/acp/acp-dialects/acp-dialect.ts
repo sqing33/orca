@@ -189,6 +189,12 @@ export type AcpDialectNotification =
       opensWakeTurn?: false
     }
 
+/** Host callbacks for work a dialect starts after applying an extension notification. */
+export type AcpNotificationFollowUp = {
+  requestExtension(method: string, params: unknown): Promise<unknown>
+  emit(method: string, params: unknown): void
+}
+
 /** Hook denial completes the turn rather than recording a user Stop. */
 export type AcpHookBlock = { reason?: string }
 
@@ -331,6 +337,8 @@ export type AcpDialect = AcpDialectBase & {
   /** Child conversation id encoded in a root-stream toolCallId, when the tool belongs to a subagent. */
   toolCallAgentId?(sessionId: string, toolCallId: string): string | undefined
   notification?(method: string, params: unknown, at: number): AcpDialectNotification | undefined
+  /** After an extension notification is applied: lets the dialect fetch detail that notification named. */
+  afterNotification?(method: string, params: unknown, host: AcpNotificationFollowUp): void
   /** Completion of an independent text task, apart from interactive turn projection. */
   textTaskCompletion?(
     method: string,

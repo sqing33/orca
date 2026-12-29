@@ -13,7 +13,10 @@ import type {
 } from '../acp/acp-dialects/acp-dialect'
 import type { ToolCallUpdate } from '../acp/generated/acp-protocol.generated'
 import { readAcpPermissionRequest } from '../acp/protocol/acp-permission-requests'
-import { minimaxCodeDelegationNotification } from './minimax-code-delegation'
+import {
+  afterMinimaxCodeDelegationNotification,
+  minimaxCodeDelegationNotification
+} from './minimax-code-delegation'
 import { acpPermissionPresentation } from '../acp/requests/acp-timeline-requests'
 import { AcpAgentError } from '../acp/transport/acp-errors'
 
@@ -143,6 +146,7 @@ export const MINIMAX_CODE_ACP_DIALECT: AcpDialect = {
   normalizeToolUpdate,
   request: approvalRequest,
   notification: minimaxCodeDelegationNotification,
+  afterNotification: afterMinimaxCodeDelegationNotification,
   // mcode saves every answer as a rule: this chat's for "Allow once" and "Deny", every chat's for
   // "Always allow". The rule can cover a whole folder or more than the exact command.
   permissionOptionLabel: ({ optionId }, { kind }) => {
