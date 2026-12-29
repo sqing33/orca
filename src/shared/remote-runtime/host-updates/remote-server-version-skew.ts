@@ -1,5 +1,15 @@
 import { compareAppVersions, isValidAppVersion } from '../../app-lifecycle/identity/app-version'
 
+const LOCAL_BUILD_SUFFIX = /-local\.\d+\.[0-9A-Za-z-]+$/
+
+/** build-mac-local stamps `-local.<ms>.<commit>`: a local build of the same version, not a prerelease below it. */
+function compareVersions(left: string, right: string): number {
+  return compareAppVersions(
+    left.replace(LOCAL_BUILD_SUFFIX, ''),
+    right.replace(LOCAL_BUILD_SUFFIX, '')
+  )
+}
+
 /** Whether the remote host runs an older Orca version than this client. */
 export function isRemoteServerOlderThanClientVersion(
   hostVersion: string | null | undefined,
@@ -12,7 +22,7 @@ export function isRemoteServerOlderThanClientVersion(
     localVersion !== null &&
     isValidAppVersion(currentVersion) &&
     isValidAppVersion(localVersion) &&
-    compareAppVersions(currentVersion, localVersion) < 0
+    compareVersions(currentVersion, localVersion) < 0
   )
 }
 
@@ -30,7 +40,7 @@ export function restingRemoteServerVersion(entry: {
   ) {
     return { phase: 'manual', targetVersion: null }
   }
-  const skew = compareAppVersions(currentVersion, clientVersion)
+  const skew = compareVersions(currentVersion, clientVersion)
   return {
     phase: skew < 0 ? 'manual' : 'current',
     // A newer server is not heading to this app's version; offering it would read as a downgrade.
@@ -48,7 +58,7 @@ export function getRemoteServerNewerThanClientVersion(entry: {
     clientVersion &&
     isValidAppVersion(currentVersion) &&
     isValidAppVersion(clientVersion) &&
-    compareAppVersions(currentVersion, clientVersion) > 0
+    compareVersions(currentVersion, clientVersion) > 0
     ? clientVersion
     : null
 }

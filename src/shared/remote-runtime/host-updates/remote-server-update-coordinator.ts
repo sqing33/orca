@@ -98,7 +98,9 @@ export async function inspectRemoteServerUpdate(
     )
   }
 
-  if (checkOptions) {
+  // Only a supervised headless orcad has an updater this desktop may consult. An interactive
+  // Orca desktop app's updater reads the upstream release feed (stablyai/orca), not this build.
+  if (checkOptions && support.installMode === 'supervised-headless-serve') {
     try {
       const first = await transport.check(environment.id, checkOptions)
       if (first.status.state === 'error') {
