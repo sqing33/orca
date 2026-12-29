@@ -13,6 +13,8 @@ export type SshRpcResults = {
     pathFlavor: FilesystemPathFlavor
   }
   'ssh.connect': { state: SshConnectionState | null }
+  'ssh.removeTarget': { removed: boolean }
+  'ssh.updateTarget': { target: SshEditableTarget }
   'ssh.getState': { state: SshConnectionState | null }
   'ssh.listEditableTargets': { targets: SshEditableTarget[] }
   'ssh.listRemovedTargetLabels': { labels: Record<string, string> }

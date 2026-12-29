@@ -598,7 +598,7 @@
 1 src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts # registers enrolled-device key signer at startup
 1 src/main/ipc/runtime-environments/pairing/runtime-environment-relay-verification.ts # relayCredentialStoreFor for self-hosted relay pairing
 1 src/main/ipc/runtime-environments/runtime-environments.ts # +1: registerRuntimeEnvironmentConnectivityHandlers reaches the enrolled-device key store at startup
-1 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
+9 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; host-scoped RPC calls the service helpers
 1 src/main/ipc/settings/lazy-settings-import-and-app-icon-ipc.ts # app-icon charge moved from settings.ts; the module imports on first invoke, so existsSync never runs at boot
 2 src/main/ipc/settings/settings.ts
 3 src/main/ipc/shell/shell.ts
@@ -1042,6 +1042,7 @@
 2 src/main/runtime/mobile-cloud-relay/pairing/relay-revoke-outbox.ts
 4 src/main/runtime/mobile-cloud-relay/region-selection/relay-region-preference.ts
 3 src/main/runtime/mobile-cloud-relay/self-hosted-relay-config-store.ts # self-hosted Relay config: one-shot startup read plus save/clear
+12 src/main/runtime/mobile-cloud-relay/self-hosted-relay-service.ts # host-scoped self-hosted relay RPC calls the one-shot config/enrollment helpers
 1 src/main/runtime/orchestration/addressing/orchestration-fleet-agent-status-snapshot.ts
 4 src/main/runtime/orchestration/addressing/orchestration-party-location.ts
 1 src/main/runtime/orchestration/coordinator/coordinator.ts
@@ -1341,6 +1342,7 @@
 1 src/main/runtime/rpc/methods/bots/tools/owned-sign-in.ts
 1 src/main/runtime/rpc/methods/bots/work-intro.ts # moved from worker-code-work-tip.ts
 1 src/main/runtime/rpc/methods/browser/browser-identity-rpc.ts
+8 src/main/runtime/rpc/methods/client-state/client-ui.ts # host-scoped self-hosted relay RPC handlers call the one-shot service helpers
 15 src/main/runtime/rpc/methods/computer/computer.ts
 1 src/main/runtime/rpc/methods/connectors/connector-react.ts
 1 src/main/runtime/rpc/methods/connectors/connector.ts

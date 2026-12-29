@@ -44,7 +44,7 @@ import type { SshTarget } from '../../../../../shared/remote-runtime/ssh/ssh-typ
 import {
   SSH_EDITABLE_TARGET_FIELDS,
   type SshEditableTargetInput
-} from '../../../../../shared/remote-runtime/ssh/ssh-target-management'
+} from '#shared/remote-runtime/ssh/ssh-target-management'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import {
   LOCAL_SETTINGS_HOST_SCOPE,
@@ -72,9 +72,11 @@ function toEditableSshTargetInput(source: Record<string, unknown>): SshEditableT
       input[field] = source[field]
     }
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only SSH_EDITABLE_TARGET_FIELDS keys are copied.
   return input as SshEditableTargetInput
 }
 
+// oxlint-disable-next-line max-lines-per-function -- Host-scoped and local SSH hosts share one pane.
 export function SshPane({
   addTargetIntentSignal,
   hostScope = LOCAL_SETTINGS_HOST_SCOPE

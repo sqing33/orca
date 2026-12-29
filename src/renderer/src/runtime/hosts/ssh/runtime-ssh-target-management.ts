@@ -87,11 +87,10 @@ export async function updateRuntimeSshTarget(
   target: SshEditableTargetInput
 ): Promise<SshEditableTarget> {
   await assertRuntimeSshTargetManagement(environmentId)
-  const result = await callRuntimeRpc<{ target: SshEditableTarget }>(
-    { kind: 'environment', environmentId },
-    'ssh.updateTarget',
-    { targetId, target }
-  )
+  const result = await callRuntimeRpc({ kind: 'environment', environmentId }, 'ssh.updateTarget', {
+    targetId,
+    target
+  })
   return result.target
 }
 
