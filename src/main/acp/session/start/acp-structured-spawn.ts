@@ -151,13 +151,21 @@ export async function spawnAcpStructuredConnection(input: {
                 input.getSession()?.turns?.syncQueueBoundary()
                 spec.dialect.afterNotification?.(method, sent, {
                   requestExtension: (extensionMethod, extensionParams) =>
-                    notificationConnection?.requestExtension(extensionMethod, extensionParams) ??
-                    Promise.resolve(undefined),
+                    notificationConnection?.requestSessionFreeExtension(
+                      extensionMethod,
+                      extensionParams
+                    ) ?? Promise.resolve(undefined),
                   emit: (extensionMethod, extensionParams) =>
                     whenLane(() => {
                       slot.lane?.apply(
                         slot.lane.translator.notification(extensionMethod, extensionParams, now())
                       )
+                    }),
+                  diagnose: (message) =>
+                    deps.logger?.warn('ACP delegation diagnostic', {
+                      scope: 'acp-diagnostic',
+                      sessionId,
+                      message
                     })
                 })
               }

@@ -237,6 +237,7 @@ export function afterMinimaxCodeDelegationNotification(
       continue
     }
     requestedTranscripts.set(key, true)
+    host.diagnose?.(`transcript request ${member.sessionId} ${state}`)
     void host
       .requestExtension(MCODE_DELEGATION_TRANSCRIPT_METHOD, {
         sessionId,
@@ -246,8 +247,16 @@ export function afterMinimaxCodeDelegationNotification(
       .then((reply) => {
         const transcript = transcriptReplySchema.safeParse(reply)
         if (!transcript.success) {
+          host.diagnose?.(`transcript reply invalid: ${JSON.stringify(reply).slice(0, 200)}`)
           return
         }
+        host.diagnose?.(
+          `transcript reply ${member.sessionId} updates=${transcript.data.updates.length}`
+        )
+        const probe = transcript.data.updates[0]
+        host.diagnose?.(
+          `transcript update kind=${readAcpSessionEvent({ sessionId: rootSessionId, update: probe })?.kind ?? 'null'} json=${JSON.stringify(probe).slice(0, 500)}`
+        )
         for (const update of transcript.data.updates) {
           host.emit(MCODE_DELEGATION_TRANSCRIPT_EVENT, {
             rootSessionId,
@@ -261,6 +270,8 @@ export function afterMinimaxCodeDelegationNotification(
           state
         })
       })
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        host.diagnose?.(`transcript request failed: ${String(error)}`)
+      })
   }
 }

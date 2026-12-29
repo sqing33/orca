@@ -193,6 +193,8 @@ export type AcpDialectNotification =
 export type AcpNotificationFollowUp = {
   requestExtension(method: string, params: unknown): Promise<unknown>
   emit(method: string, params: unknown): void
+  /** A one-line diagnostic when follow-up work fails; never user-visible. */
+  diagnose?(message: string): void
 }
 
 /** Hook denial completes the turn rather than recording a user Stop. */
