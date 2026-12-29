@@ -17,6 +17,8 @@ import { acpPermissionPresentation } from '../acp/requests/acp-timeline-requests
 import { AcpAgentError } from '../acp/transport/acp-errors'
 
 const steerMethod = 'mcode/session/steer'
+// mcode lists its skills among the available commands, tagging each description with this prefix.
+const SKILL_DESCRIPTION_TAG = /^\[Skill\](?: |$)/
 const extensions = lazyZodSchema(() => z.object({ methods: z.array(z.string()) }))
 const steered = lazyZodSchema(() => z.object({ mode: z.literal('steered') }))
 const modelInfo = lazyZodSchema(() =>
@@ -117,6 +119,10 @@ function presentMiniMaxCodeListedModel(
 export const MINIMAX_CODE_ACP_DIALECT: AcpDialect = {
   permissionConfig: { category: '_permission', defaultId: 'permissionMode' },
   interactionModes: { default: 'default', plan: 'plan', useSetMode: true },
+  skillDescription: ({ description }) =>
+    SKILL_DESCRIPTION_TAG.test(description)
+      ? description.replace(SKILL_DESCRIPTION_TAG, '').trim()
+      : null,
   mapListedModel: presentMiniMaxCodeListedModel,
   modelEfforts: (model) => {
     const thinking = modelInfo.safeParse(model._meta?.['minimax-code/model']).data?.thinking
