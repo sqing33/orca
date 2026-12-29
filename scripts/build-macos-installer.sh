@@ -120,7 +120,14 @@ pnpm run ensure:electron-runtime
 # 6) 拉取并校验本仓库 Releases latest 的 Linux orcad 部署模板
 node scripts/fetch-orcad-template.mjs
 
-# 7) 本地打包：随附 out/orcad-template（Linux 单 target 模板，afterPack 按清单内 target 校验）
+# 7) 补本机 darwin 模板并与 Linux 模板合并（workflow 只构建 Linux）
+fetched_template_dir=$(mktemp -d "${TMPDIR:-/tmp}/orca-orcad-template.XXXXXX")
+cp -R out/orcad-template "$fetched_template_dir/orcad-template"
+pnpm build:orcad-template --targets "darwin-$(uname -m)"
+node scripts/merge-orcad-templates.mjs "$fetched_template_dir/orcad-template" out/orcad-template out/orcad-template
+rm -rf "$fetched_template_dir"
+
+# 8) 本地打包：随附 out/orcad-template（Linux + darwin 模板，afterPack 按清单内 target 校验）
 # 复用第 5 步准备好的 Electron native runtime，避免 electron-builder 每次 --force 重编
 case "$(uname -m)" in
   arm64) arch=arm64 ;;
