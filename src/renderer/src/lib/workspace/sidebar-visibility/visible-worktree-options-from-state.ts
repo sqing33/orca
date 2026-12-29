@@ -33,7 +33,7 @@ export function buildVisibleWorktreeOptionsFromState(
   const windowOwnership = getWindowOwnershipIndex()
   return {
     filterRepoIds: state.filterRepoIds,
-    showSleepingWorkspaces: state.showSleepingWorkspaces,
+    showSleepingWorkspaces: state.showSleepingWorkspaces || state.sleepingPeekActive === true,
     tabsByWorktree: state.tabsByWorktree,
     ptyIdsByTabId: state.ptyIdsByTabId,
     browserTabsByWorktree: state.browserTabsByWorktree,

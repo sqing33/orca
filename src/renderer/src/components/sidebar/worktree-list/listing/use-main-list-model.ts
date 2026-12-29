@@ -171,7 +171,9 @@ export function useMainSidebarListModel(args: SidebarListModelArgs): SidebarList
   })
   const { importedWorktreesByRepo, newExternalWorktreesInboxByRepo } = externalWorktreeCards
   const relayedWslCopies = useRelayedWslCopies()
-  const needsWindowOwnership = !filterState.showSleepingWorkspaces || hidePoppedOutWorkspaces
+  const needsWindowOwnership =
+    !(filterState.showSleepingWorkspaces || filterState.sleepingPeekActive === true) ||
+    hidePoppedOutWorkspaces
   const windowOwnershipForPlan = needsWindowOwnership ? ownershipIndex : undefined
   const thisWindowKeyForPlan = needsWindowOwnership ? thisWindowKey : undefined
   const planned = useMemo(

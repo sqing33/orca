@@ -16,6 +16,8 @@ import type {
 
 export type SidebarFilterState = {
   showSleepingWorkspaces: boolean
+  /** Transient: while sleeping workspaces stay hidden, show them until one is picked. */
+  sleepingPeekActive?: boolean
   filterRepoIds: readonly string[]
   hideDefaultBranchWorkspace: boolean
   hideAutomationGeneratedWorkspaces: boolean
@@ -34,7 +36,7 @@ export function sidebarWorkspaceRowFilters(
   options?: { ignoreProjectAndHost?: boolean }
 ): WorkspaceRowFilters {
   const filters: WorkspaceRowFilters = {
-    hideSleepingWorkspaces: !state.showSleepingWorkspaces,
+    hideSleepingWorkspaces: !(state.showSleepingWorkspaces || state.sleepingPeekActive === true),
     alwaysShowDefaultBranchWorkspace: state.alwaysShowDefaultBranchWorkspace,
     hideDefaultBranchWorkspace: state.hideDefaultBranchWorkspace,
     hideAutomationGeneratedWorkspaces: state.hideAutomationGeneratedWorkspaces,
@@ -52,6 +54,7 @@ export function sidebarWorkspaceRowFilters(
 
 export const SIDEBAR_FILTER_KEYS = [
   'showSleepingWorkspaces',
+  'sleepingPeekActive',
   'filterRepoIds',
   'hideDefaultBranchWorkspace',
   'hideAutomationGeneratedWorkspaces',
@@ -76,6 +79,7 @@ export function selectSidebarFilterState(state: StoreFilters): StoreFilters {
   }
   cachedSidebarFilterState = {
     showSleepingWorkspaces: state.showSleepingWorkspaces,
+    sleepingPeekActive: state.sleepingPeekActive,
     filterRepoIds: state.filterRepoIds,
     hideDefaultBranchWorkspace: state.hideDefaultBranchWorkspace,
     hideAutomationGeneratedWorkspaces: state.hideAutomationGeneratedWorkspaces,

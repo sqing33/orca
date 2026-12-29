@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { FolderPlus, Plus } from 'lucide-react'
+import { FolderPlus, Moon, Plus } from 'lucide-react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
@@ -135,7 +135,24 @@ export function SidebarHeaderActions({
   threadListOnly?: boolean
   folded?: boolean
 }): React.JSX.Element {
+  const t = useTranslate()
   const hideAddProject = projectScoped || windowScoped || (createInSearchRow && threadListOnly)
+  const showSleepingWorkspaces = useAppStoreKey('showSleepingWorkspaces')
+  const sleepingPeekActive = useAppStoreKey('sleepingPeekActive')
+  const showSleepingPeek =
+    !showSleepingWorkspaces && !agentsViewActive && !inboxShowing && !threadListOnly
+  useEffect(() => {
+    if (!sleepingPeekActive) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        appStoreActions.setSleepingPeekActive(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [sleepingPeekActive])
   const openMenusRef = useRef({ options: false, addProject: false })
   const [optionsOpen, setOptionsOpen] = useState(false)
   const [addProjectOpen, setAddProjectOpen] = useState(false)
@@ -205,6 +222,32 @@ export function SidebarHeaderActions({
           />
         )}
       </div>
+      {showSleepingPeek ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant={sleepingPeekActive ? 'muted-field-icon' : 'ghost-muted'}
+              size="icon-xs"
+              type="button"
+              aria-label={
+                sleepingPeekActive
+                  ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
+                  : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')
+              }
+              aria-pressed={sleepingPeekActive}
+              data-sidebar-sleeping-peek=""
+              onClick={() => appStoreActions.setSleepingPeekActive(!sleepingPeekActive)}
+            >
+              <Moon className="size-3.5" strokeWidth={2.25} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {sleepingPeekActive
+              ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
+              : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
       {createInSearchRow && !inboxShowing ? <UnifiedNewButton inHeading /> : null}
       {inboxShowing ? null : (
         <>

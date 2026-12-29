@@ -10,6 +10,8 @@ import type { EphemeralVmWorkspaceLifecycleResult } from '../../../../../shared/
 import { ephemeralVmErrorText } from '@/runtime/ephemeral-vm/ephemeral-vm-error-copy'
 import { showVmWakeFailure } from './vm-wake-failure-toast'
 import { ephemeralVmFailureFromError } from '../../../../../shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-failure-copy'
+import { useAppStore } from '@/store/index'
+import { selectIsSleepingWorktree } from '@/lib/workspace/sleep/use-worktree-sleep-state'
 
 /** Coded failures render through the catalog; a thrown IPC error only has its message. */
 async function settleLifecycleCall(
@@ -27,6 +29,11 @@ export async function activateWorktreeFromSidebar(
   executionHostId?: ExecutionHostId,
   options?: { revealInSidebar?: boolean }
 ): Promise<void> {
+  const state = useAppStore.getState()
+  // A sleeping row picked during the one-off peek ends the peek; the hidden-sleeping setting stays off.
+  if (state.sleepingPeekActive && selectIsSleepingWorktree(state, worktreeId)) {
+    state.setSleepingPeekActive(false)
+  }
   const workspaceScope = parseWorkspaceKey(worktreeId)
   if (workspaceScope?.type === 'folder') {
     activateAndRevealFolderWorkspace(workspaceScope.folderWorkspaceId, {

@@ -75,7 +75,9 @@ export function createUiPreferenceActions(set: AppStoreSet, get: AppStoreGet): P
     setShowActiveOnly: (v) => set({ showActiveOnly: v }),
 
     showSleepingWorkspaces: DEFAULT_SHOW_SLEEPING_WORKSPACES,
-    setShowSleepingWorkspaces: (v) => set({ showSleepingWorkspaces: v }),
+    setShowSleepingWorkspaces: (v) => set({ showSleepingWorkspaces: v, sleepingPeekActive: false }),
+    sleepingPeekActive: false,
+    setSleepingPeekActive: (v) => set({ sleepingPeekActive: v }),
 
     workspaceHostScope: 'all',
     // Why: host scope is presentation/filtering only — must never trigger resource teardown (terminals, browser pages).

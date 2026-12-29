@@ -50,6 +50,9 @@ export type UISlicePreferences = {
   setShowActiveOnly: (v: boolean) => void
   showSleepingWorkspaces: boolean
   setShowSleepingWorkspaces: (v: boolean) => void
+  /** Transient peek: show sleeping workspaces while they stay hidden, until one is picked. Never persisted. */
+  sleepingPeekActive: boolean
+  setSleepingPeekActive: (active: boolean) => void
   workspaceHostScope: WorkspaceHostScope
   setWorkspaceHostScope: (scope: WorkspaceHostScope) => void
   visibleWorkspaceHostIds: VisibleWorkspaceHostIds

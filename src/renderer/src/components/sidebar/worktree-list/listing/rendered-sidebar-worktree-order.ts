@@ -214,7 +214,9 @@ export function computeRenderedSidebarRows(
         visibleWorktrees,
         filterRepoIds: effectiveFilterRepoIds,
         sweepsSleepingMainWorktrees: sweepsSleepingMainWorktrees({
-          hideSleepingWorkspaces: !state.showSleepingWorkspaces,
+          hideSleepingWorkspaces: !(
+            state.showSleepingWorkspaces || state.sleepingPeekActive === true
+          ),
           alwaysShowDefaultBranchWorkspace: state.alwaysShowDefaultBranchWorkspace
         }),
         hiddenProjects,

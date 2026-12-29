@@ -187,7 +187,10 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     newExternalWorktreesInboxByRepo: externalWorktreeCards.newExternalWorktreesInboxByRepo,
     filterRepoIds: effectiveFilterState.filterRepoIds,
     sweepsSleepingMainWorktrees: sweepsSleepingMainWorktrees({
-      hideSleepingWorkspaces: !effectiveFilterState.showSleepingWorkspaces,
+      hideSleepingWorkspaces: !(
+        effectiveFilterState.showSleepingWorkspaces ||
+        effectiveFilterState.sleepingPeekActive === true
+      ),
       alwaysShowDefaultBranchWorkspace: effectiveFilterState.alwaysShowDefaultBranchWorkspace
     }),
     visibleWorkspaceHostIds: effectiveFilterState.visibleWorkspaceHostIds,

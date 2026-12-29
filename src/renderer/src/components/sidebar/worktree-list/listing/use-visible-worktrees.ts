@@ -96,7 +96,8 @@ export function useVisibleSidebarWorktrees(args: {
     ignoreRelayedWslCopies = false
   } = args
   const {
-    showSleepingWorkspaces,
+    showSleepingWorkspaces: storedShowSleepingWorkspaces,
+    sleepingPeekActive,
     filterRepoIds,
     hideDefaultBranchWorkspace,
     hideAutomationGeneratedWorkspaces,
@@ -108,6 +109,7 @@ export function useVisibleSidebarWorktrees(args: {
     visibleWorkspaceHostIds,
     workspaceHostScope
   } = filterState
+  const showSleepingWorkspaces = storedShowSleepingWorkspaces || sleepingPeekActive === true
   const hidePoppedOutWorkspaces = rawHidePoppedOutWorkspaces === true && canHidePoppedOut()
   const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
   const botListedWorktreeIdentities = useBotHiddenWorktreeIdentities()
