@@ -13,6 +13,7 @@ import type {
 } from '../acp/acp-dialects/acp-dialect'
 import type { ToolCallUpdate } from '../acp/generated/acp-protocol.generated'
 import { readAcpPermissionRequest } from '../acp/protocol/acp-permission-requests'
+import { minimaxCodeDelegationNotification } from './minimax-code-delegation'
 import { acpPermissionPresentation } from '../acp/requests/acp-timeline-requests'
 import { AcpAgentError } from '../acp/transport/acp-errors'
 
@@ -141,6 +142,7 @@ export const MINIMAX_CODE_ACP_DIALECT: AcpDialect = {
   toolName,
   normalizeToolUpdate,
   request: approvalRequest,
+  notification: minimaxCodeDelegationNotification,
   // mcode saves every answer as a rule: this chat's for "Allow once" and "Deny", every chat's for
   // "Always allow". The rule can cover a whole folder or more than the exact command.
   permissionOptionLabel: ({ optionId }, { kind }) => {
@@ -153,7 +155,12 @@ export const MINIMAX_CODE_ACP_DIALECT: AcpDialect = {
           ? 'Always allow similar'
           : undefined
   },
-  clientCapabilities: { elicitation: { form: {} }, plan: {} },
+  // mcode sends its extension notifications (the delegation roster among them) only to clients that opt in.
+  clientCapabilities: {
+    elicitation: { form: {} },
+    plan: {},
+    _meta: { 'minimax-code/extensions': { version: 1, notifications: true } }
+  },
   structuredPlanTasks: true,
   steerMethod,
   sessionSteering: {
