@@ -32,6 +32,7 @@ import { NativeChatSessionOptionRows } from './NativeChatSessionOptionRows'
 import { NativeChatSessionOptionWriteGroup } from './NativeChatSessionOptionWriteGroup'
 import { NativeChatSessionOptionPickerTrigger } from './NativeChatSessionOptionPickerTrigger'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
+import { mcodeModelDisplayName } from '#shared/agent-session/options/model-catalog/mcode-model-display'
 import { NativeChatHarnessSwitcherPopover } from './NativeChatHarnessSwitcherPopover'
 import { pendingSwitchWords } from './HarnessPendingSwitchNotice'
 import {
@@ -193,11 +194,23 @@ function SessionOptionPopover(props: SessionOptionPopoverProps): React.JSX.Eleme
   const shownAgentLabel = shownAgent
     ? structuredAgentLabel(shownAgent)
     : fallbackAgent && formatAgentTypeLabel(fallbackAgent)
-  const modelLabel =
+  const baseModelLabel =
     harnessSwitch?.targetModelLabel ??
     harnessSwitch?.pickedTargetSelection?.options?.model ??
     (pendingSwitch ? (pendingSwitch.model ?? shownAgentLabel) : null) ??
     nativeChatModelPillLabel(model, say, shownAgentLabel)
+  const modelAgent = shownAgent ?? props.agent
+  const rawModelId =
+    (typeof pendingSwitch?.model === 'string' ? pendingSwitch.model : undefined) ??
+    (typeof harnessSwitch?.pickedTargetSelection?.options?.model === 'string'
+      ? harnessSwitch.pickedTargetSelection.options.model
+      : undefined) ??
+    model.fallbackModel ??
+    (model.kind.type === 'select' ? model.kind.currentValue : undefined)
+  const modelLabel =
+    modelAgent === 'minimax-code'
+      ? mcodeModelDisplayName(rawModelId ?? baseModelLabel)
+      : baseModelLabel
   const agentOnly = !knownModel && !pendingSwitch && modelLabel === shownAgentLabel
   const liveOptionsLabel = nativeChatOptionValuesLabel(options, say)
   const optionsLabel = harnessSwitch

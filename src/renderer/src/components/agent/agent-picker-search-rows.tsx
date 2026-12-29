@@ -7,6 +7,10 @@ import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateClaudeBuiltinModelDescription } from '../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-claude-codex'
 import { translateGrokBuiltinModelDescription } from '../../../../shared/agent-session/options/catalog-providers/agent-session-option-catalog-grok'
 import { piModelProviderDetail } from './agent-launch-model-label'
+import {
+  mcodeChannelShortName,
+  mcodeModelDisplayName
+} from '#shared/agent-session/options/model-catalog/mcode-model-display'
 import { AgentDefaultContextMenu } from './agent-combobox-items'
 import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
 import { HighlightedText } from '@/components/worktree-jump/rows/worktree-jump-palette-row-content'
@@ -167,6 +171,46 @@ export function AgentPickerSearchResults({
         </CommandItem>
       ))}
       {results.map((setup) => {
+        if (setup.entry.agent === 'minimax-code') {
+          const label = mcodeModelDisplayName(setup.model.label)
+          const detail = mcodeChannelShortName(setup.model.id)
+          const checked = setup.entry.agent === current?.agent && setup.model.id === current.model
+          return (
+            <CommandItem
+              key={setupRowKey(setup)}
+              value={setupRowKey(setup)}
+              selection="palette"
+              disabled={disabled}
+              data-current={checked}
+              onMouseDown={(event) => event.preventDefault()}
+              onSelect={() => onPick(setup)}
+            >
+              <AgentVariantIcon agent={setup.entry.agent} size={14} className="size-3.5 shrink-0" />
+              <span
+                className="flex min-w-0 flex-1 items-baseline gap-2"
+                title={detail ? `${label} ${detail}` : label}
+              >
+                <span className="min-w-0 truncate">{highlight(label)}</span>
+                {detail ? (
+                  <span className="ml-auto max-w-1/2 shrink-0 truncate text-right text-xs text-muted-foreground">
+                    {detail}
+                  </span>
+                ) : null}
+              </span>
+              {showLegacyTag && setup.model.isLegacy ? (
+                <span
+                  data-legacy-tag=""
+                  className="shrink-0 rounded-[4px] bg-foreground/7 px-[5px] py-px text-[10.5px] leading-[14px] text-muted-foreground"
+                >
+                  {t('agentPicker.legacyTag', 'Legacy')}
+                </span>
+              ) : null}
+              <span className="flex size-3.5 shrink-0 items-center justify-center">
+                {checked ? <Check className="size-3.5 text-muted-foreground" /> : null}
+              </span>
+            </CommandItem>
+          )
+        }
         const checked =
           setup.entry.agent === current?.agent &&
           setup.model.id === current.model &&

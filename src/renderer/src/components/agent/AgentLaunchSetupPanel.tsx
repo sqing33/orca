@@ -2,6 +2,10 @@ import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
 import { piModelProviderDetail } from './agent-launch-model-label'
+import {
+  mcodeChannelShortName,
+  mcodeModelDisplayName
+} from '#shared/agent-session/options/model-catalog/mcode-model-display'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
 import {
   agentLaunchSetupModelFilter,
@@ -168,8 +172,13 @@ export function AgentLaunchSetupPanel(props: AgentLaunchSetupPanelProps) {
       <AgentPickerModelRow
         key={model.id}
         value={model.id}
-        label={model.label}
-        detail={piModelProviderDetail(entry, model) ?? modelRows.details.get(model.id)}
+        label={entry.agent === 'minimax-code' ? mcodeModelDisplayName(model.label) : model.label}
+        detail={
+          entry.agent === 'minimax-code'
+            ? (mcodeChannelShortName(model.id) ?? undefined)
+            : (piModelProviderDetail(entry, model) ?? modelRows.details.get(model.id))
+        }
+        detailAlign={entry.agent === 'minimax-code' ? 'end' : undefined}
         legacy={Boolean(modelQuery.trim() && model.legacy)}
         current={current}
         disabled={modelPicksDisabled}

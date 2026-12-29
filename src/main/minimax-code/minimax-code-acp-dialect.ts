@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  mcodeChannelShortName,
+  mcodeModelDisplayName
+} from '../../shared/agent-session/options/model-catalog/mcode-model-display'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 import { isPlainRecord } from '#shared/validation/plain-record'
@@ -99,20 +103,11 @@ function approvalRequest(method: string, params: unknown): AcpRequestPresentatio
 function presentMiniMaxCodeListedModel(
   model: AcpListedModelChoice
 ): AcpListedModelChoice & { channelId?: string; channelLabel?: string } {
-  const slash = model.id.indexOf('/')
-  const providerId = slash > 0 ? model.id.slice(0, slash) : undefined
-  const channelLabel = providerId?.startsWith('custom_provider:')
-    ? providerId.slice('custom_provider:'.length)
-    : providerId === 'minimax'
-      ? 'MiniMax'
-      : providerId
-  let label = model.label.replace(/^custom_provider:[^\s/]+\s+/i, '').trim()
-  if (providerId && label.startsWith(`${providerId}/`)) {
-    label = label.slice(providerId.length + 1)
-  }
+  const channelLabel = mcodeChannelShortName(model.id)
+  const providerId = model.id.includes('/') ? model.id.slice(0, model.id.indexOf('/')) : undefined
   return {
     id: model.id,
-    label: label || model.label,
+    label: mcodeModelDisplayName(model.label),
     ...(model.levelVariants ? { levelVariants: true as const } : {}),
     ...(providerId ? { channelId: providerId } : {}),
     ...(channelLabel ? { channelLabel } : {})
