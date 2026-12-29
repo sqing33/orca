@@ -128,7 +128,7 @@ else
   cp -R out/orcad-template "$fetched_template_dir/orcad-template"
   mac_target="darwin-$(uname -m)"
   pnpm build:orcad-template --targets "$mac_target"
-  (cd out && tar -czf "orcad-template-$mac_target.tar.gz" orcad-template && shasum -a 256 "orcad-template-$mac_target.tar.gz" > "orcad-template-$mac_target.tar.gz.sha256")
+  (cd out && COPYFILE_DISABLE=1 tar --exclude='._*' --exclude='__MACOSX' -czf "orcad-template-$mac_target.tar.gz" orcad-template && shasum -a 256 "orcad-template-$mac_target.tar.gz" > "orcad-template-$mac_target.tar.gz.sha256")
   node scripts/fetch-orcad-template.mjs --merge "$fetched_template_dir/orcad-template"
   rm -rf "$fetched_template_dir"
 fi

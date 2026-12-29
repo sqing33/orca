@@ -32,6 +32,11 @@ function fail(message) {
   throw new Error(`[orcad-template] ${message}`)
 }
 
+// macOS tar 会附带 AppleDouble 元数据（._* / __MACOSX），不属于模板内容。
+function isMacMetadataEntry(entry) {
+  return entry.split('/').some((part) => part === '__MACOSX' || part.startsWith('._'))
+}
+
 function sha256Hex(bytes) {
   return createHash('sha256').update(bytes).digest('hex')
 }
@@ -124,10 +129,15 @@ function unpackAsset(name, bytes, stagingRoot) {
   })
     .split('\n')
     .filter(Boolean)
+    .filter((entry) => !isMacMetadataEntry(entry))
   if (entries.length === 0 || entries.some((entry) => !/^orcad-template(\/|$)/.test(entry))) {
     fail(`unexpected archive entries in ${name}`)
   }
-  execFileSync('tar', ['-xzf', archivePath, '-C', assetDir], { stdio: 'inherit' })
+  execFileSync(
+    'tar',
+    ['-xzf', archivePath, '-C', assetDir, '--exclude=._*', '--exclude=__MACOSX'],
+    { stdio: 'inherit' }
+  )
   rmSync(archivePath, { force: true })
   const templateDir = join(assetDir, 'orcad-template')
   if (!existsSync(join(templateDir, 'orcad-template.json'))) {
