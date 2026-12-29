@@ -1,5 +1,4 @@
 import type { AgentChoiceCliForm } from '../../../agent-launch/choices/agent-launch-choices'
-import type { AgentSessionModelChannel } from '../model-catalog/agent-session-model-option'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 import type {
   SessionOptionDescriptor,
@@ -48,8 +47,6 @@ export type CatalogOption = {
 }
 
 export type CatalogModel = {
-  /** Provider channel this row belongs to; model pickers split channels into tabs. */
-  channel?: AgentSessionModelChannel
   effortsKnown?: false
   declaredDefaultEffort?: string | null
   id: string

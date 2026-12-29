@@ -71,7 +71,9 @@ async function verifyPairingCode(
       }
       runtimeStatus = verified.status
     } else {
-      const response = await sendRemoteRuntimeRequestOnSocket<Extract<RpcResultByMethod['status.get'], RuntimeStatus>>(
+      const response = await sendRemoteRuntimeRequestOnSocket<
+        Extract<RpcResultByMethod['status.get'], RuntimeStatus>
+      >(
         connection,
         'status.get',
         undefined,

@@ -92,7 +92,6 @@ export function discoveredModel(
       ? { declaredDefaultEffort: model.declaredDefaultEffort }
       : {}),
     id: model.id,
-    ...(model.channel ? { channel: model.channel } : {}),
     ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
     label: model.label,
     ...(model.description ? { description: model.description } : {}),

@@ -16,7 +16,6 @@ export const CLI_CONVERSATION_ADOPTING_AGENTS = {
   grok: ['grok'],
   hermes: ['hermes'],
   kimi: ['kimi'],
-  'minimax-code': ['minimax-code'],
   muse: ['muse'],
   omp: ['omp'],
   opencode: ['opencode'],

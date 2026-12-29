@@ -17,7 +17,7 @@ import {
 } from './preset-provider-store'
 import { preparePresetMcodeOverlay } from './preset-mcode-overlay'
 import { listPresetProviderModels } from './preset-provider-model-list'
-import { parseMinimaxModelSlug } from '../minimax-code/app-server/model-catalog'
+import { parseMinimaxModelSlug } from './mcode-model-slug'
 import {
   presetProviderMcodeId,
   presetProviderModelSlug

@@ -11,7 +11,7 @@ import { createRelayTokenVerifier } from '../authentication/relay-token-verifier
 import { createDirectoryTokenVerifier } from '../authentication/directory-token-verifier.js'
 import { createSelfHostedAuth } from './token-signer.js'
 import { registerSelfHostedAuthRoutes } from './auth-routes.js'
-import { openInMemoryRelayDatabase } from '../database/database.js'
+import { openInMemoryRelayDatabase } from '../database/open-relay-database.js'
 import { HostDirectoryStore } from '../directory/host-directory-store.js'
 import { RelayEnrollmentError, hostIdFromPublicKey } from './contracts.js'
 import { registerSelfHostedDirectoryRoutes } from './directory-routes.js'
@@ -40,7 +40,9 @@ function hostKeyPair(): { publicKeyB64: string; relayHostId: string } {
 
 const dirs: string[] = []
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  for (const dir of dirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 function makeApp(config: RelayConfig) {
@@ -68,9 +70,13 @@ describe('self-hosted relay auth', () => {
     const config = selfHostedConfig(dir)
     expect(config.port).toBe(27183)
     const first = makeApp(config)
-    const jwk1 = (await (await first.app.request('/jwks.json')).json()) as { keys: Record<string, unknown>[] }
+    const jwk1 = (await (await first.app.request('/jwks.json')).json()) as {
+      keys: Record<string, unknown>[]
+    }
     const second = makeApp(config)
-    const jwk2 = (await (await second.app.request('/jwks.json')).json()) as { keys: Record<string, unknown>[] }
+    const jwk2 = (await (await second.app.request('/jwks.json')).json()) as {
+      keys: Record<string, unknown>[]
+    }
     expect(jwk1).toEqual(jwk2)
     expect(jwk1.keys[0]).toMatchObject({ alg: 'ES256', use: 'sig' })
   })
@@ -205,7 +211,10 @@ describe('host directory and enrollment routes', () => {
     dirs.push(dir)
     const config = selfHostedConfig(dir)
     const { app, auth } = makeApp(config)
-    const directory = createDirectoryTokenVerifier(config, createLocalJWKSet({ keys: [auth.publicJwk] }))
+    const directory = createDirectoryTokenVerifier(
+      config,
+      createLocalJWKSet({ keys: [auth.publicJwk] })
+    )
     void directory
     const host = hostKeyPair()
     const listCalls: string[] = []
@@ -245,8 +254,17 @@ describe('host directory and enrollment routes', () => {
       consumeEnrollmentRate: async () => {},
       createInvite: async () => ({ inviteToken: 'I'.repeat(43), expiresAt: 3 })
     }
-    registerSelfHostedDirectoryRoutes(app, config, operations, createLocalJWKSet({ keys: [auth.publicJwk] }))
-    const directoryToken = ((await (await bearer(app, '/v1/desktop/auth/directory-token', { method: 'POST', body: '{}' })).json()) as { directoryToken: string }).directoryToken
+    registerSelfHostedDirectoryRoutes(
+      app,
+      config,
+      operations,
+      createLocalJWKSet({ keys: [auth.publicJwk] })
+    )
+    const directoryToken = (
+      (await (
+        await bearer(app, '/v1/desktop/auth/directory-token', { method: 'POST', body: '{}' })
+      ).json()) as { directoryToken: string }
+    ).directoryToken
     const hostsResponse = await app.request('/v1/hosts', {
       headers: { authorization: `Bearer ${directoryToken}` }
     })
@@ -323,8 +341,17 @@ describe('host directory and enrollment routes', () => {
       consumeEnrollmentRate: async () => {},
       createInvite: async () => ({ inviteToken: 'I'.repeat(43), expiresAt: 999 })
     }
-    registerSelfHostedDirectoryRoutes(app, config, operations, createLocalJWKSet({ keys: [auth.publicJwk] }))
-    const directoryToken = ((await (await bearer(app, '/v1/desktop/auth/directory-token', { method: 'POST', body: '{}' })).json()) as { directoryToken: string }).directoryToken
+    registerSelfHostedDirectoryRoutes(
+      app,
+      config,
+      operations,
+      createLocalJWKSet({ keys: [auth.publicJwk] })
+    )
+    const directoryToken = (
+      (await (
+        await bearer(app, '/v1/desktop/auth/directory-token', { method: 'POST', body: '{}' })
+      ).json()) as { directoryToken: string }
+    ).directoryToken
     const begin = await app.request(`/v1/hosts/${host.relayHostId}/enroll/begin`, {
       method: 'POST',
       headers: { authorization: `Bearer ${directoryToken}`, 'content-type': 'application/json' },

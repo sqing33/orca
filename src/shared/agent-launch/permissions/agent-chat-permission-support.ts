@@ -85,7 +85,7 @@ const AGENT_CHAT_PERMISSION_MODES_BY_AGENT: Record<
   // Pi asks no approvals, so its chats run with every tool it has, as its terminal does.
   pi: null,
   // MiniMax Code asks through app-server; Orca answers under Full access and the person under Ask.
-  'minimax-code': ACP_CHAT_PERMISSION_MODES,
+  'minimax-code': ASK_WHEN_NEEDED_CHAT_PERMISSION_MODES,
   // AGY offers native Accept edits and Auto modes; full access is a launch flag.
   antigravity: CLAUDE_CHAT_PERMISSION_MODES,
   hermes: EDIT_ACCEPTING_CHAT_PERMISSION_MODES,

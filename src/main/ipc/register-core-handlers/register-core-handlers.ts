@@ -232,7 +232,8 @@ export async function registerCoreHandlers(
       store,
       () => runtime.parts.bots.getConnectorCloud()?.knownAccount() ?? null,
       lifecycleOptions.hostInitialization,
-      (environmentId) => runtime.parts.layout.remoteServerLayouts.isPureClientOrFrozen(environmentId),
+      (environmentId) =>
+        runtime.parts.layout.remoteServerLayouts.isPureClientOrFrozen(environmentId),
       () => {
         const publicKey = runtime.parts.host.botShareDevices?.getE2EEPublicKey()
         return publicKey ? deriveRelayHostId(Buffer.from(publicKey, 'base64')) : null

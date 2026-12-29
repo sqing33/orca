@@ -31,7 +31,6 @@ import { createOpenCodeAcpConnection } from '../../../opencode/acp/opencode-acp-
 import { acpStructuredLaunchPart } from '../../../acp/launch/acp-structured-launch-resolution'
 import { AcpStructuredSessionAdapter } from '../../../acp/session/acp-structured-session-adapter'
 import { PI_RPC_RUNTIME_REGISTRATION } from '../../../pi/rpc-runtime-registration'
-import { createMinimaxCodeAdapter } from './structured-minimax-code-runtime-adapter'
 import { MUSE_MSP_RUNTIME_REGISTRATION } from './muse-msp-runtime-registration'
 import { ZCODE_RUNTIME_REGISTRATION } from './zcode-runtime-registration'
 import {
@@ -297,8 +296,6 @@ function registrationWithAdapter(
       return Object.assign(entry.metadata, { createAdapter: createCodexAdapter })
     case 'claude':
       return Object.assign(entry.metadata, { createAdapter: createClaudeAdapter })
-    case 'minimax-code':
-      return Object.assign(entry.metadata, { createAdapter: createMinimaxCodeAdapter })
     case 'acp':
       return Object.assign(entry.metadata, { createAdapter: createAcpAdapter(entry.spec) })
   }

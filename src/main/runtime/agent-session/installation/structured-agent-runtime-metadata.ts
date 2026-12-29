@@ -25,13 +25,6 @@ import { followsDesktopClaudeSelection } from '../../../claude/structured/launch
 import { supportsClaudeStructuredLocation } from '../../../claude/structured/launch/claude-structured-location-support'
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
-import { MINIMAX_CODE_STRUCTURED_AGENT } from '../../../minimax-code/structured/mcode-structured-agent-definition'
-import { MCODE_CLI_CONVERSATIONS } from '../../../minimax-code/structured/mcode-structured-conversations'
-import { resolveMcodeInvocation } from '../../../minimax-code/structured/mcode-structured-launch'
-import { MCODE_MINIMUM_VERSIONS } from '../../../minimax-code/app-server/protocol'
-import { supportsSupervisedProviderChildLocation } from '../../../provider-process/supervised-provider-child-location'
-import { homedir } from 'node:os'
-import { join } from 'node:path'
 import { MUSE_MSP_RUNTIME_METADATA } from './muse-msp-runtime-metadata'
 import { ZCODE_RUNTIME_METADATA } from './zcode-runtime-metadata'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -41,7 +34,6 @@ import {
 } from '../environment/structured-agent-account-home'
 import {
   acpModelCatalogDiscovery,
-  minimaxModelCatalogDiscovery,
   claudeModelCatalogDiscovery,
   codexModelCatalogDiscovery
 } from '../model-catalog/structured-agent-model-catalog-discovery'
@@ -64,7 +56,7 @@ import type {
 
 export type StructuredAgentRuntimeCatalogEntry =
   | {
-      kind: 'pi' | 'muse' | 'codex' | 'claude' | 'zcode' | 'minimax-code'
+      kind: 'pi' | 'muse' | 'codex' | 'claude' | 'zcode'
       metadata: StructuredAgentRuntimeMetadata
     }
   | { kind: 'acp'; metadata: StructuredAgentRuntimeMetadata; spec: AcpLaunchSpec }
@@ -249,41 +241,6 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
             ...(purpose === 'launch' || purpose === 'identity' ? { purpose: 'identity' } : {}),
             getClaudeConfigDirectory: services.getClaudeConfigDirectory
           })
-        )
-    }
-  },
-  {
-    kind: 'minimax-code',
-    metadata: {
-      definition: MINIMAX_CODE_STRUCTURED_AGENT,
-      modelCatalog: minimaxModelCatalogDiscovery,
-      ...MCODE_CLI_CONVERSATIONS,
-      supportsLocation: supportsSupervisedProviderChildLocation,
-      launchCheck: {
-        resolveLaunch: async (env, commandSettings) => {
-          const resolved = await resolveMcodeInvocation({
-            resolveEnvironment: async () => env,
-            commandSettings,
-            resolveWorkingDirectory: () => homedir()
-          })
-          return { command: resolved.command, prefixArgs: resolved.prefixArgs, env: resolved.env }
-        },
-        minimumVersions: MCODE_MINIMUM_VERSIONS
-      },
-      chatProgram: {
-        resolve: async (env, commandSettings) => {
-          const resolved = await resolveMcodeInvocation({
-            resolveEnvironment: async () => env,
-            commandSettings,
-            resolveWorkingDirectory: () => homedir()
-          })
-          return { command: resolved.command, prefixArgs: resolved.prefixArgs, env: resolved.env }
-        }
-      },
-      resolveAccountHome: async ({ launchEnv }) =>
-        agentSessionAccountHome(
-          MINIMAX_CODE_STRUCTURED_AGENT,
-          launchEnv.MINIMAX_DATA_DIR?.trim() || join(homedir(), '.minimax')
         )
     }
   },
