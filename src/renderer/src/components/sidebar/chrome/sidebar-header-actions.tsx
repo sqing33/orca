@@ -187,6 +187,32 @@ export function SidebarHeaderActions({
     'can-hover:group-has-[:focus-visible]/sidebar-header:opacity-100',
     actionsPinned && 'can-hover:opacity-100'
   )
+  const sleepingPeekButton = showSleepingPeek ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant={sleepingPeekActive ? 'muted-field-icon' : 'ghost-muted'}
+          size="icon-xs"
+          type="button"
+          aria-label={
+            sleepingPeekActive
+              ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
+              : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')
+          }
+          aria-pressed={sleepingPeekActive}
+          data-sidebar-sleeping-peek=""
+          onClick={() => appStoreActions.setSleepingPeekActive(!sleepingPeekActive)}
+        >
+          <Moon className="size-3.5" strokeWidth={2.25} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {sleepingPeekActive
+          ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
+          : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')}
+      </TooltipContent>
+    </Tooltip>
+  ) : null
   return (
     <div
       // The unified headings share the Bots heading's spacing, so their icons line up.
@@ -203,6 +229,7 @@ export function SidebarHeaderActions({
           />
         </div>
       ) : null}
+      {createInSearchRow ? sleepingPeekButton : null}
       <div
         ref={activityOptionsTarget}
         // The inbox adds Mark all read beside its options, so its slot grows with them.
@@ -222,32 +249,6 @@ export function SidebarHeaderActions({
           />
         )}
       </div>
-      {showSleepingPeek ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant={sleepingPeekActive ? 'muted-field-icon' : 'ghost-muted'}
-              size="icon-xs"
-              type="button"
-              aria-label={
-                sleepingPeekActive
-                  ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
-                  : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')
-              }
-              aria-pressed={sleepingPeekActive}
-              data-sidebar-sleeping-peek=""
-              onClick={() => appStoreActions.setSleepingPeekActive(!sleepingPeekActive)}
-            >
-              <Moon className="size-3.5" strokeWidth={2.25} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            {sleepingPeekActive
-              ? t('sidebar.sleepingPeek.hide', 'Hide sleeping workspaces again')
-              : t('sidebar.sleepingPeek.show', 'Show sleeping workspaces once')}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
       {createInSearchRow && !inboxShowing ? <UnifiedNewButton inHeading /> : null}
       {inboxShowing ? null : (
         <>
@@ -259,6 +260,7 @@ export function SidebarHeaderActions({
               />
             </div>
           )}
+          {createInSearchRow ? null : sleepingPeekButton}
           {createInSearchRow ? null : (
             <div className="relative -mr-2 flex shrink-0 items-center gap-0.5 bg-worktree-sidebar pr-2">
               {activityBell}
