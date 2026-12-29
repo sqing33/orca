@@ -45,7 +45,25 @@ import {
   projectTerminalQuickCommandsForClient
 } from '../terminal/terminal-quick-command-client-capabilities'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
-
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
+import {
+  SelfHostedRelayEnrollHostParamsSchema,
+  SelfHostedRelayHostEnrollmentEnabledParamsSchema,
+  SelfHostedRelayHostPasswordParamsSchema,
+  SelfHostedRelaySetConfigParamsSchema
+} from '#shared/remote-runtime/relay/self-hosted-relay-rpc-contract'
+import { deriveRelayHostId } from '../../../mobile-cloud-relay/director/relay-http-client'
+import {
+  clearSelfHostedRelayConfigStatus,
+  clearSelfHostedRelayHostPassword,
+  enrollSelfHostedRelayHost,
+  generateSelfHostedRelayHostKey,
+  listSelfHostedRelayHosts,
+  selfHostedRelayStatus,
+  setSelfHostedRelayConfig,
+  setSelfHostedRelayHostEnrollmentEnabled,
+  setSelfHostedRelayHostPassword
+} from '../../../mobile-cloud-relay/self-hosted-relay-service'
 type BlockedByTeam = AddedReplyField<RpcResultByMethod['settings.get'], 'botsBlockedByTeam'>
 type NeverSent = Partial<
   Record<Exclude<PairingLocalUiField, 'hideWorkspacesFromOtherDevices'>, never>
@@ -71,6 +89,12 @@ const isPairedDesktopPerson = (ctx: RpcContext): boolean =>
   !ctx.callerScope.browser &&
   ctx.caller?.kind === 'paired-device' &&
   isPersonCaller(ctx)
+
+function assertPairedDesktopSelfHostedRelayWrite(context: RpcContext): void {
+  if (!isPairedDesktopPerson(context)) {
+    throw new InvalidArgumentError('Change self-hosted relay settings from the Orca desktop app.')
+  }
+}
 
 const projectSettingsForCaller = <T extends { chatNaming?: unknown }>(
   settings: T,
@@ -206,6 +230,126 @@ export const CLIENT_UI_METHODS = [
         ),
         ...(botsBlockedByTeam() ? ({ botsBlockedByTeam: true } satisfies BlockedByTeam) : {})
       }
+    }
+  }),
+  defineMethod({
+    name: 'settings.getSelfHostedRelay',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused', viewWindow: 'own-fact' },
+    params: null,
+    handler: (_params): RpcResultByMethod['settings.getSelfHostedRelay'] =>
+      selfHostedRelayStatus(getAppEnvironment().getPath('userData'))
+  }),
+  defineMethod({
+    name: 'settings.setSelfHostedRelayConfig',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: SelfHostedRelaySetConfigParamsSchema,
+    handler: (params, context): RpcResultByMethod['settings.setSelfHostedRelayConfig'] => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return setSelfHostedRelayConfig(getAppEnvironment().getPath('userData'), params)
+    }
+  }),
+  defineMethod({
+    name: 'settings.clearSelfHostedRelayConfig',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: null,
+    handler: (_params, context): RpcResultByMethod['settings.clearSelfHostedRelayConfig'] => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return clearSelfHostedRelayConfigStatus(getAppEnvironment().getPath('userData'))
+    }
+  }),
+  defineMethod({
+    name: 'settings.setSelfHostedRelayHostPassword',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: SelfHostedRelayHostPasswordParamsSchema,
+    handler: async (
+      params,
+      context
+    ): Promise<RpcResultByMethod['settings.setSelfHostedRelayHostPassword']> => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return await setSelfHostedRelayHostPassword(
+        getAppEnvironment().getPath('userData'),
+        params.password
+      )
+    }
+  }),
+  defineMethod({
+    name: 'settings.generateSelfHostedRelayHostKey',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: null,
+    handler: async (
+      _params,
+      context
+    ): Promise<RpcResultByMethod['settings.generateSelfHostedRelayHostKey']> => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return await generateSelfHostedRelayHostKey(getAppEnvironment().getPath('userData'))
+    }
+  }),
+  defineMethod({
+    name: 'settings.setSelfHostedRelayHostEnrollmentEnabled',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: SelfHostedRelayHostEnrollmentEnabledParamsSchema,
+    handler: (
+      params,
+      context
+    ): RpcResultByMethod['settings.setSelfHostedRelayHostEnrollmentEnabled'] => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return setSelfHostedRelayHostEnrollmentEnabled(
+        getAppEnvironment().getPath('userData'),
+        params.enabled
+      )
+    }
+  }),
+  defineMethod({
+    name: 'settings.clearSelfHostedRelayHostPassword',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: null,
+    handler: (_params, context): RpcResultByMethod['settings.clearSelfHostedRelayHostPassword'] => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return clearSelfHostedRelayHostPassword(getAppEnvironment().getPath('userData'))
+    }
+  }),
+  defineMethod({
+    name: 'settings.listSelfHostedRelayHosts',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused', viewWindow: 'own-fact' },
+    params: null,
+    handler: async (
+      _params,
+      context
+    ): Promise<RpcResultByMethod['settings.listSelfHostedRelayHosts']> => {
+      const publicKey = context.runtime.parts.host.botShareDevices?.getE2EEPublicKey()
+      return await listSelfHostedRelayHosts(
+        publicKey ? () => deriveRelayHostId(Buffer.from(publicKey, 'base64')) : undefined
+      )
+    }
+  }),
+  defineMethod({
+    name: 'settings.enrollSelfHostedRelayHost',
+    permission: 'settings-write',
+    share: 'not-shared',
+    callers: { phone: 'paired-desktop', teammate: 'refused' },
+    params: SelfHostedRelayEnrollHostParamsSchema,
+    handler: async (
+      params,
+      context
+    ): Promise<RpcResultByMethod['settings.enrollSelfHostedRelayHost']> => {
+      assertPairedDesktopSelfHostedRelayWrite(context)
+      return await enrollSelfHostedRelayHost(getAppEnvironment().getPath('userData'), params)
     }
   }),
   defineMethod({

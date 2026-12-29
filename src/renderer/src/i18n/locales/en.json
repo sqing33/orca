@@ -32224,6 +32224,7 @@
     "enrolledHost": "Connected to {{name}}.",
     "enrollFailed": "Could not connect to that host.",
     "sectionTitle": "Self-hosted relay",
+    "remoteHostOffline": "{{host}} is offline. Reconnect to {{host}} to change its relay settings.",
     "hostEnrollmentTitle": "Allow new devices to join this computer",
     "hostEnrollmentDescription": "Set a connection password or generate a one-time key. Devices that join with it get their own credential.",
     "enableEnrollmentLabel": "Allow connection password",

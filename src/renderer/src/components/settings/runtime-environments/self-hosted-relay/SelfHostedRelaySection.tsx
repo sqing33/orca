@@ -3,18 +3,23 @@ import { toast } from 'sonner'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import { validateEnrollmentPassword } from '../../../../../../shared/remote-runtime/pairing/enrollment-password'
 import type { HostDirectoryEntry } from '../../../../../../shared/remote-runtime/relay/self-hosted-directory-contract'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { SelfHostedRelayHostEnrollmentStatus } from '../../../../../../preload/api/self-hosted-relay-api'
+
 import { SelfHostedRelayConfigCard } from './SelfHostedRelayConfigCard'
 import type { SelfHostedRelaySelection } from './SelfHostedRelayConfigCard'
 import { SelfHostedRelayHostEnrollmentCard } from './SelfHostedRelayHostEnrollmentCard'
 import { SelfHostedRelayHostsPanel } from './SelfHostedRelayHostsPanel'
+import { selfHostedRelayHostScopeNotice } from './self-hosted-relay-host-scope-notice'
+import { useSelfHostedRelayHostScope } from './use-self-hosted-relay-host-scope'
 
 type SelfHostedRelaySectionProps = {
   loadEnvironments: () => Promise<void>
   connectEnvironment: (environment: PublicKnownRuntimeEnvironment) => Promise<boolean>
+  hostScope?: SettingsHostScope
 }
 
 function passwordFailureText(reason: string, t: ReturnType<typeof useTranslate>): string {
@@ -36,11 +41,20 @@ function passwordFailureText(reason: string, t: ReturnType<typeof useTranslate>)
 
 export function SelfHostedRelaySection({
   loadEnvironments,
-  connectEnvironment
+  connectEnvironment,
+  hostScope
 }: SelfHostedRelaySectionProps): React.JSX.Element | null {
   const t = useTranslate()
   const localMountedRef = useMountedRef()
-  const api = window.api.selfHostedRelay
+  const {
+    remoteEnvironmentId,
+    api,
+    hostConnected,
+    hostCapable,
+    hostVerified,
+    hostLabel,
+    canUseHost
+  } = useSelfHostedRelayHostScope(hostScope)
   const [selfHosted, setSelfHosted] = useState(false)
   const [relayUrl, setRelayUrl] = useState<string | null>(null)
   const [hostStatus, setHostStatus] = useState<SelfHostedRelayHostEnrollmentStatus | null>(null)
@@ -111,21 +125,34 @@ export function SelfHostedRelaySection({
   }, [api, localMountedRef, t])
 
   useEffect(() => {
-    if (!api) {
+    if (!api || !canUseHost) {
       return
     }
     void refreshStatus()
-  }, [api, refreshStatus])
+  }, [api, canUseHost, refreshStatus])
 
   useEffect(() => {
-    if (!api || !selfHosted) {
+    if (!api || !canUseHost || !selfHosted) {
       return
     }
     void refreshHosts()
-  }, [api, selfHosted, refreshHosts])
+  }, [api, canUseHost, selfHosted, refreshHosts])
 
   if (!api) {
     return null
+  }
+
+  const hostScopeNotice = selfHostedRelayHostScopeNotice({
+    remoteEnvironmentId,
+    available: hostScope?.available,
+    hostVerified,
+    hostCapable,
+    hostConnected,
+    hostLabel,
+    t
+  })
+  if (hostScopeNotice) {
+    return hostScopeNotice
   }
 
   const changeSelection = async (next: SelfHostedRelaySelection): Promise<void> => {

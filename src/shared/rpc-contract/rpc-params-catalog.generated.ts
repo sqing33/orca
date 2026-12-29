@@ -99,6 +99,12 @@ import {
 } from '../remote-runtime/relay/mobile-relay-credential-contract'
 import { MobileRelayHostWorktreesParamsSchema } from '../remote-runtime/relay/mobile-relay-hosts-contract'
 import {
+  SelfHostedRelayEnrollHostParamsSchema,
+  SelfHostedRelayHostEnrollmentEnabledParamsSchema,
+  SelfHostedRelayHostPasswordParamsSchema,
+  SelfHostedRelaySetConfigParamsSchema
+} from '../remote-runtime/relay/self-hosted-relay-rpc-contract'
+import {
   AccountsUnsubscribeParams,
   AddClaudeFromConfigDirParams,
   AddCodexFromHomeParams,
@@ -2576,11 +2582,21 @@ export const RPC_PARAMS_BY_METHOD = {
   'session.tabs.unsubscribe': SessionTabsUnsubscribe,
   'session.tabs.unsubscribeAll': SessionTabsUnsubscribeAllParams,
   'session.tabs.updatePaneLayout': UpdatePaneLayout,
+  'settings.clearSelfHostedRelayConfig': null,
+  'settings.clearSelfHostedRelayHostPassword': null,
+  'settings.enrollSelfHostedRelayHost': SelfHostedRelayEnrollHostParamsSchema,
+  'settings.generateSelfHostedRelayHostKey': null,
   'settings.get': null,
   'settings.getAgentLaunch': null,
+  'settings.getSelfHostedRelay': null,
   'settings.getTerminalQuickCommands': null,
+  'settings.listSelfHostedRelayHosts': null,
   'settings.mutateAgentLaunch': AgentLaunchSettingsMutation,
   'settings.mutateNativeChatSessionOptions': NativeChatSessionOptionsMutation,
+  'settings.setSelfHostedRelayConfig': SelfHostedRelaySetConfigParamsSchema,
+  'settings.setSelfHostedRelayHostEnrollmentEnabled':
+    SelfHostedRelayHostEnrollmentEnabledParamsSchema,
+  'settings.setSelfHostedRelayHostPassword': SelfHostedRelayHostPasswordParamsSchema,
   'settings.update': SettingsUpdate,
   'settings.updatePRBotAuthorOverride': PRBotAuthorOverrideUpdate,
   'settings.updateTerminalQuickCommands': TerminalQuickCommandsUpdate,

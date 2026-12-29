@@ -3006,6 +3006,7 @@
         "queueAfterStop": "Queue a message to run after the stop",
         "responding": "Agent is responding",
         "sendAfterStop": "Send a message to run after the stop",
+        "thinkingFor": "Thinking for {{duration}}",
         "toggleDetails": "Toggle turn details",
         "workedFor": "Worked for {{value0}}",
         "workingFor": "Working for {{value0}}"
@@ -3045,6 +3046,7 @@
         "progress_one": "{{completed}} of {{count}} task completed",
         "progress_other": "{{completed}} of {{count}} tasks completed"
       },
+      "thoughtForDuration": "Thought for {{duration}}",
       "tidyUp": {
         "changes_one": "{{count}} change",
         "changes_other": "{{count}} changes",

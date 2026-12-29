@@ -7,6 +7,7 @@ import { Button } from '../../../ui/button'
 import { RuntimeAddServerMenu } from '../runtime-add-server-menu'
 import { useRuntimeServersPage } from '../runtime-servers-page-context'
 import { openRemoteServerUpdateDialog } from '../updates/RemoteServerUpdateDialog'
+import { ThisComputerScopeLabel } from '../../host-scope/setting-scope-label'
 
 /** The Servers caption: update status beside the label, Add server on the row's right edge. */
 export function RuntimeServerListHeader(): React.JSX.Element {
@@ -36,6 +37,7 @@ export function RuntimeServerListHeader(): React.JSX.Element {
         <span className="shrink-0 font-medium">
           {t('auto.components.settings.serverList.serversCaption', 'Servers')}
         </span>
+        <ThisComputerScopeLabel />
         {running ? (
           <>
             <span aria-hidden>·</span>

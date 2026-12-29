@@ -38,6 +38,7 @@ export function renderServersSettingsSection(
             canGeneratePairingUrl={!model.isWebClient}
             allowLocalRuntime={!model.isWebClient}
             addServerIntentSignal={model.remoteServerAddIntentSignal}
+            hostScope={model.settingsHostScope}
           />
         ) : null}
       </SettingsSection>

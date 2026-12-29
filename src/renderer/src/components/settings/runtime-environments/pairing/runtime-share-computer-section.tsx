@@ -18,6 +18,7 @@ import { MachineNameField } from '../../../machine-identity/MachineNameField'
 import { RuntimePairingUrlGenerator } from './RuntimePairingUrlGenerator'
 import { useThisComputerName } from '../../../machine-identity/use-published-machine-name'
 import { runtimePairingLinkCache } from './runtime-pairing-link-state'
+import { ThisComputerScopeLabel } from '../../host-scope/setting-scope-label'
 
 /** Desktop only: this computer's row, named as others see it, with Share or Manage on the right. */
 export function RuntimeShareComputerSection({
@@ -98,8 +99,9 @@ export function RuntimeShareComputerSection({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <div data-settings-section="share-computer" className="scroll-mt-8 space-y-2">
-        <h3 className="border-x border-transparent px-4 text-xs font-medium text-muted-foreground">
+        <h3 className="flex items-center gap-1 border-x border-transparent px-4 text-xs font-medium text-muted-foreground">
           {t('auto.components.settings.serverList.thisComputer', 'This computer')}
+          <ThisComputerScopeLabel />
         </h3>
         <div className="flex min-h-12 items-center gap-2 rounded-lg border border-border bg-card px-4 py-2">
           <Laptop aria-hidden className="size-4 shrink-0 text-muted-foreground" />

@@ -1,7 +1,7 @@
-# Prune: node config/scripts/static-analysis/ratchets/runtime-lifecycle/check-main-blocking-helper-ratchet.mjs --prune
 # References to functions that make a synchronous fs, child_process or SQLite call, or call such a
-# This is a RATCHET: counts may only go DOWN.
 # function, per file, in event-loop code (Electron main, orcad, daemon, preload; worker-only modules excluded).
+# This is a RATCHET: counts may only go DOWN.
+# Prune: node config/scripts/static-analysis/ratchets/runtime-lifecycle/check-main-blocking-helper-ratchet.mjs --prune
 1 src/main/acp/conversation-copy/acp-conversation-copies.ts
 1 src/main/acp/conversation-copy/acp-conversation-copy.ts
 2 src/main/acp/launch/acp-private-temp.ts
@@ -598,7 +598,7 @@
 1 src/main/ipc/runtime-environments/connectivity/runtime-environment-connectivity-handlers.ts # registers enrolled-device key signer at startup
 1 src/main/ipc/runtime-environments/pairing/runtime-environment-relay-verification.ts # relayCredentialStoreFor for self-hosted relay pairing
 1 src/main/ipc/runtime-environments/runtime-environments.ts # +1: registerRuntimeEnvironmentConnectivityHandlers reaches the enrolled-device key store at startup
-11 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
+1 src/main/ipc/self-hosted-relay-handlers.ts # host enrollment password/signer IPC; one-shot store reads
 1 src/main/ipc/settings/lazy-settings-import-and-app-icon-ipc.ts # app-icon charge moved from settings.ts; the module imports on first invoke, so existsSync never runs at boot
 2 src/main/ipc/settings/settings.ts
 3 src/main/ipc/shell/shell.ts

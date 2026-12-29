@@ -32,6 +32,10 @@ import { useRuntimeEnvironmentConnectionActions } from './use-runtime-environmen
 import { useRuntimeEnvironmentMutationActions } from './use-runtime-environment-mutation-actions'
 import { LOCAL_RUNTIME_VALUE, NO_RUNTIME_VALUE } from './runtime-environment-selection'
 import { appStoreActions } from '@/store/actions'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '@/runtime/hosts/selection/settings-host-scope'
 
 type RuntimeEnvironmentsPaneProps = {
   settings: GlobalSettings
@@ -39,6 +43,7 @@ type RuntimeEnvironmentsPaneProps = {
   canGeneratePairingUrl?: boolean
   allowLocalRuntime?: boolean
   addServerIntentSignal?: number
+  hostScope?: SettingsHostScope
 }
 
 export function RuntimeEnvironmentsPane({
@@ -46,7 +51,8 @@ export function RuntimeEnvironmentsPane({
   setActiveRuntimeEnvironmentPreference,
   canGeneratePairingUrl = true,
   allowLocalRuntime = true,
-  addServerIntentSignal
+  addServerIntentSignal,
+  hostScope = LOCAL_SETTINGS_HOST_SCOPE
 }: RuntimeEnvironmentsPaneProps): React.JSX.Element {
   const t = useTranslate()
   const { dialog, setDialog, restoreAddFocus, addButtonRef } = useRuntimeServersPage()
@@ -203,6 +209,12 @@ export function RuntimeEnvironmentsPane({
       ) : null}
 
       <SelfHostedRelaySection
+        key={
+          hostScope.target.kind === 'environment'
+            ? `environment:${hostScope.target.environmentId}`
+            : 'local'
+        }
+        hostScope={hostScope}
         loadEnvironments={() => loadEnvironments()}
         connectEnvironment={connectEnvironment}
       />

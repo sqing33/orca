@@ -32211,6 +32211,7 @@
     "enrolledHost": "已连接到 {{name}}。",
     "enrollFailed": "无法连接到该主机。",
     "sectionTitle": "自建 Relay",
+    "remoteHostOffline": "{{host}} 离线。请重新连接 {{host}} 后再修改它的中继设置。",
     "hostEnrollmentTitle": "允许新设备加入此电脑",
     "hostEnrollmentDescription": "设置连接密码或生成一次性密钥。使用它加入的设备会获得自己的凭据。",
     "enableEnrollmentLabel": "允许使用连接密码",
