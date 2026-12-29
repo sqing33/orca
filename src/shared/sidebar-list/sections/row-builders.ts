@@ -110,6 +110,8 @@ export function appendWorktreeRows(
     hostContextLabelByWorktreeIdentity?: ReadonlyMap<string, string>
     /** Occurrences that are folder workspaces render as folder rows. */
     folderPairByIdentity?: ReadonlyMap<string, RenderableFolderWorkspace>
+    /** Set for a project whose header folds into its only worktree's row. */
+    foldProjectLabel?: string
   }
 ): void {
   const sectionOccurrences = plan.bySection.get(options.sectionKey)
@@ -146,6 +148,10 @@ export function appendWorktreeRows(
   const needsHostIdentity = hasFolderPairs || hasWorktreeHostLabels
   const groupDepth = options.groupDepth
   const collapsedGroups = options.collapsedGroups
+  const fold =
+    options.foldProjectLabel === undefined
+      ? {}
+      : { foldProjectHeader: true as const, foldProjectLabel: options.foldProjectLabel }
   for (let i = 0; i < occurrences.length; i += 1) {
     const occurrence = occurrences[i]
     const worktree = occurrence.row
@@ -188,7 +194,8 @@ export function appendWorktreeRows(
         showProjectName: occurrence.showProjectName,
         hostContextLabel,
         lineageGroupKey,
-        lineageCollapsed: collapsedGroups.has(lineageGroupKey)
+        lineageCollapsed: collapsedGroups.has(lineageGroupKey),
+        ...fold
       })
     } else {
       result.push({
@@ -205,7 +212,8 @@ export function appendWorktreeRows(
         lineageChildRefs: undefined,
         lineageDescendantIdentities: undefined,
         showProjectName: occurrence.showProjectName,
-        hostContextLabel
+        hostContextLabel,
+        ...fold
       })
     }
   }

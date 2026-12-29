@@ -107,6 +107,8 @@ export type WorkspaceCardFacts = {
     lineHostLabel: string | null
     /** Non-null when this row is a marker pointing at another window owning the workspace. */
     windowMarkerLabel?: string | null
+    /** The project header folded into this row; the title is the project name. */
+    foldProject?: boolean
   }
   options: {
     style: WorkspaceCardStyle

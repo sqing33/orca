@@ -76,6 +76,10 @@ export type WorktreeRow = {
   lineageDescendantIdentities?: WorktreeLineageSource
   hostContextLabel?: string
   showProjectName?: boolean
+  /** The project's only visible worktree is its main one, so its header folds into this row. */
+  foldProjectHeader?: true
+  /** The folded project's display label; replaces the worktree title. */
+  foldProjectLabel?: string
 }
 
 export type ImportedWorktreesCardCandidate = {

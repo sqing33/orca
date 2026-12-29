@@ -50,6 +50,8 @@ export type SectionAppendContext = {
   noticeHostContextLabelByRepoId: Map<string, NoticeHostContext> | undefined
   occurrencePlan: WorktreeOccurrencePlan<Worktree>
   folderPairByIdentity?: ReadonlyMap<string, RenderableFolderWorkspace>
+  /** Explicit host-filter view: host section rules own the rows, so project headers never fold. */
+  hostScoped?: boolean
 }
 
 const EMPTY_REPOS: readonly Repo[] = []
@@ -86,6 +88,47 @@ function getProjectHeaderHostScope(
   }
 }
 
+/** A project with one visible main worktree shows it as its own single row instead of header + card. */
+function canFoldProjectGroup(
+  ctx: SectionAppendContext,
+  group: WorktreeGroupEntry,
+  key: string,
+  isCollapsed: boolean,
+  hostScope: ReturnType<typeof getProjectHeaderHostScope>
+): boolean {
+  if (
+    ctx.groupBy !== 'repo' ||
+    isCollapsed ||
+    ctx.hostScoped === true ||
+    hostScope !== undefined ||
+    group.items.length !== 1 ||
+    group.repoIds.size > 1 ||
+    (group.folderWorkspaces?.length ?? 0) > 0
+  ) {
+    return false
+  }
+  const only = group.items[0]
+  if (only.isMainWorktree !== true || only.isPinned === true) {
+    return false
+  }
+  for (const repoId of group.repoIds) {
+    if (
+      (ctx.importedById.get(repoId)?.length ?? 0) > 0 ||
+      (ctx.inboxById.get(repoId)?.length ?? 0) > 0 ||
+      (ctx.pendingByRepo.get(repoId)?.length ?? 0) > 0
+    ) {
+      return false
+    }
+  }
+  const occurrences = ctx.occurrencePlan.bySection.get(key)
+  return (
+    occurrences?.length === 1 &&
+    occurrences[0].row === only &&
+    occurrences[0].parent === undefined &&
+    occurrences[0].childCount === 0
+  )
+}
+
 export function appendOrderedGroups(
   ctx: SectionAppendContext,
   groupsToAppend: OrderedGroupEntry[],
@@ -119,9 +162,21 @@ export function appendOrderedGroups(
     const isCollapsed = collapsedGroups.has(key)
     const repo = group.repo
     const folderPairs = group.folderWorkspaces ?? []
+    const hostScope =
+      groupBy === 'repo' ? getProjectHeaderHostScope(ctx, group, noticeRepoOf) : undefined
+    if (canFoldProjectGroup(ctx, group, key, isCollapsed, hostScope)) {
+      appendWorktreeRows(result, repoOf, occurrencePlan, {
+        collapsedGroups,
+        groupDepth: projectGroupDepth,
+        sectionKey: key,
+        hostContextLabelByWorktreeIdentity: mixedWorktreeHostContextLabels,
+        folderPairByIdentity: ctx.folderPairByIdentity,
+        foldProjectLabel: group.label
+      })
+      continue
+    }
     let header: GroupHeaderRow
     if (groupBy === 'repo') {
-      const hostScope = getProjectHeaderHostScope(ctx, group, noticeRepoOf)
       header = {
         type: 'header',
         key,

@@ -300,7 +300,8 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
       mixedWorktreeHostContextLabels,
       noticeHostContextLabelByRepoId,
       occurrencePlan,
-      folderPairByIdentity: folders.pairByIdentity
+      folderPairByIdentity: folders.pairByIdentity,
+      hostScoped: inputs.hostScoped === true
     }
 
     if (groupBy !== 'repo' || projectGroups.length === 0) {

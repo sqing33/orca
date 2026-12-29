@@ -32,6 +32,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
   const linked = useWorktreeCardLinkedDetails({
     worktree,
     lineTask: props.lineTask,
+    foldProjectLabel: props.foldProjectLabel,
     newCardStyle: foundation.newCardStyle,
     deleteState: foundation.deleteState,
     branch: review.branch,

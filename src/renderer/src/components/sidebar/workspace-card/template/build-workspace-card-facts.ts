@@ -144,7 +144,8 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
         !card.isRuntimeDisconnected
           ? card.runtimeHostLabel
           : null,
-      windowMarkerLabel: card.windowMarkerLabel ?? card.windowMarkerOwnerKey ?? null
+      windowMarkerLabel: card.windowMarkerLabel ?? card.windowMarkerOwnerKey ?? null,
+      foldProject: card.foldProjectLabel != null
     },
     options: {
       style: card.newCardStyleV2
