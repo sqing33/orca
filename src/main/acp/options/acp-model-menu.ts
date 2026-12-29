@@ -27,7 +27,7 @@ type SelectOption = Extract<SessionConfigOption, { type: 'select' }>
 export function acpModelMenuModels(input: {
   dialect: Pick<
     AcpDialect,
-    'modelEfforts' | 'familyEfforts' | 'modelVariantFamilies' | 'wireEffortValue'
+    'modelEfforts' | 'familyEfforts' | 'modelVariantFamilies' | 'wireEffortValue' | 'mapListedModel'
   >
   modelOption: SelectOption | null
   effortOption: SelectOption | null
@@ -56,7 +56,8 @@ export function acpModelMenuModels(input: {
   const variantEffortsByFamily = dialect.modelVariantFamilies?.effortsByFamily?.(rawModels)
   const familyEffortsById =
     availableModels.length > 0 ? dialect.familyEfforts?.(availableModels, modelOption) : undefined
-  return listed.map((model) => {
+  return listed.map((listedModel) => {
+    const model = dialect.mapListedModel ? dialect.mapListedModel(listedModel) : listedModel
     const info = availableById.get(model.id)
     const variantEfforts = variantEffortsByFamily
       ? variantEffortsByFamily.get(model.id)
@@ -193,6 +194,7 @@ export function buildAcpOptionsMenu(
     | 'invalidOptionValue'
     | 'fastConfigId'
     | 'wireEffortValue'
+    | 'mapListedModel'
   >,
   configOptions: readonly SessionConfigOption[],
   state: SessionModelState | null,

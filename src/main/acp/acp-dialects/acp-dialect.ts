@@ -343,6 +343,10 @@ export type AcpDialect = AcpDialectBase & {
     currentModel: () => string | undefined
   ): (reported: number) => number
   modelEfforts?(model: ModelInfo, hasModelOption: boolean): AcpAdvertisedEfforts | undefined
+  /** Adjusts a listed model's display fields and provider tags without changing its wire id. */
+  mapListedModel?(
+    model: AcpListedModelChoice
+  ): AcpListedModelChoice & { channelId?: string; channelLabel?: string }
   /** Efforts of listed model families that `models` advertises only as per-effort variants, and of
    *  `modelOption` choices that group those variants. */
   familyEfforts?(

@@ -2,7 +2,11 @@ import { z } from 'zod'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { sliceAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 import { isPlainRecord } from '#shared/validation/plain-record'
-import type { AcpDialect, AcpRequestPresentation } from '../acp/acp-dialects/acp-dialect'
+import type {
+  AcpDialect,
+  AcpListedModelChoice,
+  AcpRequestPresentation
+} from '../acp/acp-dialects/acp-dialect'
 import type { ToolCallUpdate } from '../acp/generated/acp-protocol.generated'
 import { readAcpPermissionRequest } from '../acp/protocol/acp-permission-requests'
 import { acpPermissionPresentation } from '../acp/requests/acp-timeline-requests'
@@ -92,9 +96,33 @@ function approvalRequest(method: string, params: unknown): AcpRequestPresentatio
   )
 }
 
+function presentMiniMaxCodeListedModel(
+  model: AcpListedModelChoice
+): AcpListedModelChoice & { channelId?: string; channelLabel?: string } {
+  const slash = model.id.indexOf('/')
+  const providerId = slash > 0 ? model.id.slice(0, slash) : undefined
+  const channelLabel = providerId?.startsWith('custom_provider:')
+    ? providerId.slice('custom_provider:'.length)
+    : providerId === 'minimax'
+      ? 'MiniMax'
+      : providerId
+  let label = model.label.replace(/^custom_provider:[^\s/]+\s+/i, '').trim()
+  if (providerId && label.startsWith(`${providerId}/`)) {
+    label = label.slice(providerId.length + 1)
+  }
+  return {
+    id: model.id,
+    label: label || model.label,
+    ...(model.levelVariants ? { levelVariants: true as const } : {}),
+    ...(providerId ? { channelId: providerId } : {}),
+    ...(channelLabel ? { channelLabel } : {})
+  }
+}
+
 export const MINIMAX_CODE_ACP_DIALECT: AcpDialect = {
   permissionConfig: { category: '_permission', defaultId: 'permissionMode' },
   interactionModes: { default: 'default', plan: 'plan', useSetMode: true },
+  mapListedModel: presentMiniMaxCodeListedModel,
   modelEfforts: (model) => {
     const thinking = modelInfo.safeParse(model._meta?.['minimax-code/model']).data?.thinking
     if (!thinking) {
