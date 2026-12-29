@@ -1,19 +1,9 @@
-# 用当前仓库的代码构建 Linux 单 target 的 orcad 部署模板，并发布到本仓库 Releases 的 latest。
-# macOS/Windows 安装包脚本通过 scripts/fetch-orcad-template.mjs 拉取这份模板。
+# 用当前仓库的代码构建 Linux 单 target 的 orcad 部署模板，发布到通用的 tag `latest` Release（保留其中的其它资产）。
+# macOS/Windows 安装包脚本通过 scripts/fetch-orcad-template.mjs 从 Releases latest 拉取这份模板。
 name: Build Linux Orcad Template
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'config/**'
-      - 'native/**'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/build-orcad-template-linux.yml'
 
 permissions:
   contents: write
@@ -65,11 +55,13 @@ jobs:
           tar -czf orcad-template-linux-x64-glibc.tar.gz orcad-template
           sha256sum orcad-template-linux-x64-glibc.tar.gz > orcad-template-linux-x64-glibc.tar.gz.sha256
 
-      - name: Publish to the latest template release
+      - name: Publish to the shared latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view orcad-template-latest >/dev/null 2>&1 || \
-            gh release create orcad-template-latest --target "$GITHUB_SHA" --title 'orcad-template latest' --notes "Linux orcad deployment template built from $GITHUB_SHA" --latest
-          gh release upload orcad-template-latest out/orcad-template-linux-x64-glibc.tar.gz out/orcad-template-linux-x64-glibc.tar.gz.sha256 --clobber
-          gh release edit orcad-template-latest --latest
+          set -euo pipefail
+          if ! gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create latest -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'Latest' --notes '通用构建产物：Linux orcad 部署模板，以及本地上传的 macOS / Windows 安装包。' --latest=false
+          fi
+          gh release upload latest -R "$GITHUB_REPOSITORY" out/orcad-template-linux-x64-glibc.tar.gz out/orcad-template-linux-x64-glibc.tar.gz.sha256 --clobber
+          gh release edit latest -R "$GITHUB_REPOSITORY" --latest

@@ -6,7 +6,7 @@ export const PROJECT_SCRIPT_CANDIDATE_LIMIT = 50
 export const PROJECT_SCRIPT_DESCRIPTION_MAX_LENGTH = 120
 export const PROJECT_SCRIPT_FILE_HEADER_MAX_BYTES = 2048
 
-export type ProjectScriptKind = 'powershell' | 'bash' | 'cmd' | 'python'
+export type ProjectScriptKind = 'powershell' | 'bash' | 'zsh' | 'cmd' | 'python' | 'node' | 'go'
 
 export type ProjectScriptFileEntry = {
   fileName: string
@@ -25,9 +25,15 @@ export type ProjectScriptCandidate = {
 const PROJECT_SCRIPT_KIND_BY_EXTENSION: ReadonlyMap<string, ProjectScriptKind> = new Map([
   ['.ps1', 'powershell'],
   ['.sh', 'bash'],
+  ['.bash', 'bash'],
+  ['.zsh', 'zsh'],
   ['.cmd', 'cmd'],
   ['.bat', 'cmd'],
-  ['.py', 'python']
+  ['.py', 'python'],
+  ['.mjs', 'node'],
+  ['.js', 'node'],
+  ['.cjs', 'node'],
+  ['.go', 'go']
 ])
 
 export function projectScriptKindForFileName(fileName: string): ProjectScriptKind | null {
@@ -81,6 +87,12 @@ export function projectScriptCommandForFileName(
       return `powershell.exe -NoProfile -ExecutionPolicy Bypass -File ${quoted}`
     case 'bash':
       return `bash ${quoted}`
+    case 'zsh':
+      return `zsh ${quoted}`
+    case 'node':
+      return `node ${quoted}`
+    case 'go':
+      return `go run ${quoted}`
     case 'cmd':
       return `cmd.exe /d /c "${relativePath.replace(/\//g, '\\')}"`
     case 'python':

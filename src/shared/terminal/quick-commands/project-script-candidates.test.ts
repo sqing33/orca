@@ -13,6 +13,12 @@ describe('project script candidates', () => {
     expect(projectScriptKindForFileName('deploy.cmd')).toBe('cmd')
     expect(projectScriptKindForFileName('deploy.BAT')).toBe('cmd')
     expect(projectScriptKindForFileName('test.py')).toBe('python')
+    expect(projectScriptKindForFileName('build.BASH')).toBe('bash')
+    expect(projectScriptKindForFileName('dev.zsh')).toBe('zsh')
+    expect(projectScriptKindForFileName('upload.mjs')).toBe('node')
+    expect(projectScriptKindForFileName('tool.js')).toBe('node')
+    expect(projectScriptKindForFileName('helper.cjs')).toBe('node')
+    expect(projectScriptKindForFileName('gen.go')).toBe('go')
     expect(projectScriptKindForFileName('build.txt')).toBeNull()
     expect(projectScriptKindForFileName('no-extension')).toBeNull()
   })
@@ -30,6 +36,15 @@ describe('project script candidates', () => {
     expect(collectProjectScriptCandidates([{ fileName: 'tool.py' }], 'darwin')[0]?.command).toBe(
       "python 'scripts/tool.py'"
     )
+    expect(collectProjectScriptCandidates([{ fileName: 'upload.mjs' }], 'win32')[0]?.command).toBe(
+      "node 'scripts/upload.mjs'"
+    )
+    expect(collectProjectScriptCandidates([{ fileName: 'dev.zsh' }], 'darwin')[0]?.command).toBe(
+      "zsh 'scripts/dev.zsh'"
+    )
+    expect(collectProjectScriptCandidates([{ fileName: 'gen.go' }], 'win32')[0]?.command).toBe(
+      "go run 'scripts/gen.go'"
+    )
   })
 
   it('turns file names into labels and reads a leading description comment', () => {
@@ -43,6 +58,9 @@ describe('project script candidates', () => {
     expect(projectScriptDescriptionFromHeader('# desc: 构建\n')).toBe('构建')
     expect(projectScriptDescriptionFromHeader('#!/usr/bin/env bash\n# description: hi')).toBe('hi')
     expect(projectScriptDescriptionFromHeader('#!/usr/bin/env bash\n')).toBeUndefined()
+    expect(
+      projectScriptDescriptionFromHeader('#!/usr/bin/env node\n// description: 手动上传安装包\n')
+    ).toBe('手动上传安装包')
   })
 
   it('ignores hidden files and non-script entries, sorts by label and caps the list', () => {
