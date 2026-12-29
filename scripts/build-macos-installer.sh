@@ -120,12 +120,18 @@ pnpm run ensure:electron-runtime
 # 6) 拉取并校验本仓库 Releases latest 的 Linux orcad 部署模板
 node scripts/fetch-orcad-template.mjs
 
-# 7) 补本机 darwin 模板并与 Linux 模板合并（workflow 只构建 Linux）
-fetched_template_dir=$(mktemp -d "${TMPDIR:-/tmp}/orca-orcad-template.XXXXXX")
-cp -R out/orcad-template "$fetched_template_dir/orcad-template"
-pnpm build:orcad-template --targets "darwin-$(uname -m)"
-node scripts/merge-orcad-templates.mjs "$fetched_template_dir/orcad-template" out/orcad-template out/orcad-template
-rm -rf "$fetched_template_dir"
+# 7) Release 模板还没有本机 darwin target 时：本机构建 darwin 模板、留单 target tar 供 upload、并与 Linux 模板合并
+if node -e "const m=require('./out/orcad-template/orcad-template.json'); process.exit(Object.hasOwn(m.targets, process.argv[1]) ? 0 : 1)" "darwin-$(uname -m)"; then
+  echo "[skip] Release 模板已含 darwin-$(uname -m)"
+else
+  fetched_template_dir=$(mktemp -d "${TMPDIR:-/tmp}/orca-orcad-template.XXXXXX")
+  cp -R out/orcad-template "$fetched_template_dir/orcad-template"
+  mac_target="darwin-$(uname -m)"
+  pnpm build:orcad-template --targets "$mac_target"
+  (cd out && tar -czf "orcad-template-$mac_target.tar.gz" orcad-template && shasum -a 256 "orcad-template-$mac_target.tar.gz" > "orcad-template-$mac_target.tar.gz.sha256")
+  node scripts/fetch-orcad-template.mjs --merge "$fetched_template_dir/orcad-template"
+  rm -rf "$fetched_template_dir"
+fi
 
 # 8) 本地打包：随附 out/orcad-template（Linux + darwin 模板，afterPack 按清单内 target 校验）
 # 复用第 5 步准备好的 Electron native runtime，避免 electron-builder 每次 --force 重编
