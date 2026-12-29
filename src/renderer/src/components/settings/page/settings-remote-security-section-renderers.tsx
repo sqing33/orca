@@ -64,7 +64,12 @@ export function renderSshSettingsSection(
         searchEntries={navigation.getSectionSearchEntries('ssh')}
         headerAction={mounted ? <SshHostsHeaderSlot /> : undefined}
       >
-        {mounted ? <SshPane addTargetIntentSignal={model.sshHostAddIntentSignal} /> : null}
+        {mounted ? (
+          <SshPane
+            addTargetIntentSignal={model.sshHostAddIntentSignal}
+            hostScope={model.settingsHostScope}
+          />
+        ) : null}
       </SettingsSection>
     </SshHostsHeaderSlotProvider>
   ) : null

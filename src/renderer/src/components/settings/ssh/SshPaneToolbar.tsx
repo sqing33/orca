@@ -25,12 +25,14 @@ export function SshHostsHeaderActions({
   syncing,
   onSync,
   onAdd,
-  onRestoreRemoved
+  onRestoreRemoved,
+  showConfigActions = true
 }: {
   syncing: boolean
   onSync: () => void
   onAdd: () => void
   onRestoreRemoved: () => void
+  showConfigActions?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   // Read ssh/config only on menu opening; null means the count is loading.
@@ -73,34 +75,41 @@ export function SshHostsHeaderActions({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={onSync} disabled={syncing}>
-        {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-        {t('auto.components.settings.SshPaneToolbar.sync', 'Sync ~/.ssh/config')}
-      </Button>
+      {showConfigActions ? (
+        <Button variant="outline" size="sm" onClick={onSync} disabled={syncing}>
+          {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+          {t('auto.components.settings.SshPaneToolbar.sync', 'Sync ~/.ssh/config')}
+        </Button>
+      ) : null}
       <Button variant="outline" size="sm" onClick={onAdd}>
         <Plus />
         {t('auto.components.settings.SshPane.addHost', 'Add host')}
       </Button>
-      <DropdownMenu modal={false} onOpenChange={(open) => open && loadRemovedCount()}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t('auto.components.settings.SshPaneToolbar.more', 'More SSH host actions')}
-          >
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={onRestoreRemoved}
-            disabled={syncing || removedCount === null || removedCount === 0}
-          >
-            <RotateCcw />
-            {restoreLabel}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {showConfigActions ? (
+        <DropdownMenu modal={false} onOpenChange={(open) => open && loadRemovedCount()}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t(
+                'auto.components.settings.SshPaneToolbar.more',
+                'More SSH host actions'
+              )}
+            >
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={onRestoreRemoved}
+              disabled={syncing || removedCount === null || removedCount === 0}
+            >
+              <RotateCcw />
+              {restoreLabel}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
     </>
   )
 }

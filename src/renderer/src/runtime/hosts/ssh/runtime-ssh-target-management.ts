@@ -75,6 +75,41 @@ export function browseRuntimeSshDirectory(
   return callSshTargetManagement(environmentId, 'ssh.browseDir', { targetId, dirPath }, 20_000)
 }
 
+async function assertRuntimeSshTargetManagement(environmentId: string): Promise<void> {
+  if (!(await runtimeSupportsSshTargetManagement(environmentId))) {
+    throw new RuntimeSshTargetManagementUnsupportedError()
+  }
+}
+
+export async function updateRuntimeSshTarget(
+  environmentId: string,
+  targetId: string,
+  target: SshEditableTargetInput
+): Promise<SshEditableTarget> {
+  await assertRuntimeSshTargetManagement(environmentId)
+  const result = await callRuntimeRpc<{ target: SshEditableTarget }>(
+    { kind: 'environment', environmentId },
+    'ssh.updateTarget',
+    { targetId, target }
+  )
+  return result.target
+}
+
+export async function removeRuntimeSshTarget(
+  environmentId: string,
+  targetId: string
+): Promise<void> {
+  await assertRuntimeSshTargetManagement(environmentId)
+  await callRuntimeRpc({ kind: 'environment', environmentId }, 'ssh.removeTarget', { targetId })
+}
+
+export async function connectRuntimeSshTarget(
+  environmentId: string,
+  targetId: string
+): Promise<void> {
+  await callRuntimeRpc({ kind: 'environment', environmentId }, 'ssh.connect', { targetId })
+}
+
 export async function addRuntimeSshRepo(
   environmentId: string,
   args: { connectionId: string; remotePath: string; displayName?: string; kind?: 'git' | 'folder' }

@@ -41,15 +41,57 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useSshAddTargetIntent } from './targets/use-ssh-add-target-intent'
 import { syncSshConfigTargetsPassively } from '../../../runtime/hosts/ssh/ssh-config-passive-sync'
 import type { SshTarget } from '../../../../../shared/remote-runtime/ssh/ssh-types'
+import {
+  SSH_EDITABLE_TARGET_FIELDS,
+  type SshEditableTargetInput
+} from '../../../../../shared/remote-runtime/ssh/ssh-target-management'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  LOCAL_SETTINGS_HOST_SCOPE,
+  type SettingsHostScope
+} from '@/runtime/hosts/selection/settings-host-scope'
+import {
+  addRuntimeSshTarget,
+  connectRuntimeSshTarget,
+  listRuntimeEditableSshTargets,
+  removeRuntimeSshTarget,
+  updateRuntimeSshTarget
+} from '@/runtime/hosts/ssh/runtime-ssh-target-management'
+import {
+  hydrateRuntimeEnvironmentSshState,
+  refreshRuntimeEnvironmentSshTargetMetadata
+} from '@/runtime/hosts/ssh/runtime-environment-ssh-state'
 import { appStoreActions } from '@/store/actions'
 
-type SshPaneProps = { addTargetIntentSignal?: number }
+type SshPaneProps = { addTargetIntentSignal?: number; hostScope?: SettingsHostScope }
 
-export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Element {
+function toEditableSshTargetInput(source: Record<string, unknown>): SshEditableTargetInput {
+  const input: Record<string, unknown> = {}
+  for (const field of SSH_EDITABLE_TARGET_FIELDS) {
+    if (source[field] !== undefined) {
+      input[field] = source[field]
+    }
+  }
+  return input as SshEditableTargetInput
+}
+
+export function SshPane({
+  addTargetIntentSignal,
+  hostScope = LOCAL_SETTINGS_HOST_SCOPE
+}: SshPaneProps): React.JSX.Element {
   const t = useTranslate()
+  const remoteEnvironmentId = runtimeTargetEnvironmentId(hostScope.target)
   const [targets, setTargets] = useState<SshTarget[]>([])
   // Reuse globally hydrated SSH state instead of duplicate listeners and per-target IPC reads.
-  const sshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const localSshConnectionStates = useAppStoreKey('sshConnectionStates')
+  const sshStateByEnvironment = useAppStoreKey('sshStateByEnvironment')
+  const sshConnectionStates = useMemo(
+    () =>
+      remoteEnvironmentId
+        ? (sshStateByEnvironment.get(remoteEnvironmentId)?.connectionStates ?? new Map())
+        : localSshConnectionStates,
+    [localSshConnectionStates, remoteEnvironmentId, sshStateByEnvironment]
+  )
   const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -90,12 +132,20 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
   const loadTargets = useCallback(
     async (opts?: { signal?: AbortSignal }) => {
       try {
-        const result = (await window.api.ssh.listTargets()) as SshTarget[]
-        if (opts?.signal?.aborted || !mountedRef.current) {
-          return
+        if (remoteEnvironmentId) {
+          const result = await listRuntimeEditableSshTargets(remoteEnvironmentId)
+          if (opts?.signal?.aborted || !mountedRef.current) {
+            return
+          }
+          setTargets(result)
+        } else {
+          const result = (await window.api.ssh.listTargets()) as SshTarget[]
+          if (opts?.signal?.aborted || !mountedRef.current) {
+            return
+          }
+          setTargets(result)
+          setSshTargetsMetadata(result)
         }
-        setTargets(result)
-        setSshTargetsMetadata(result)
       } catch {
         if (!opts?.signal?.aborted && mountedRef.current) {
           toast.error(
@@ -104,21 +154,23 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
         }
       }
     },
-    [mountedRef, setSshTargetsMetadata]
+    [mountedRef, remoteEnvironmentId, setSshTargetsMetadata]
   )
 
   useEffect(() => {
     const abortController = new AbortController()
-    // Best-effort sync ssh/config on opening to pick up new hosts/ports without blocking known-host listing.
     void (async () => {
-      await syncSshConfigTargetsPassively()
+      // Best-effort sync ssh/config on opening to pick up new hosts/ports without blocking known-host listing.
+      await (remoteEnvironmentId
+        ? hydrateRuntimeEnvironmentSshState(remoteEnvironmentId, { force: true }).catch(() => {})
+        : syncSshConfigTargetsPassively())
       if (abortController.signal.aborted) {
         return
       }
       await loadTargets({ signal: abortController.signal })
     })()
     return () => abortController.abort()
-  }, [loadTargets])
+  }, [loadTargets, remoteEnvironmentId])
 
   const openAddTargetForm = useCallback((): void => {
     // Composer deep-links open the existing add form.
@@ -136,7 +188,19 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
     setSaving(true)
 
     try {
-      if (editingId) {
+      if (remoteEnvironmentId) {
+        if (editingId) {
+          const current = targets.find((target) => target.id === editingId) ?? {}
+          await updateRuntimeSshTarget(
+            remoteEnvironmentId,
+            editingId,
+            toEditableSshTargetInput({ ...current, ...payload.updates })
+          )
+        } else {
+          await addRuntimeSshTarget(remoteEnvironmentId, toEditableSshTargetInput(payload.target))
+        }
+        await refreshRuntimeEnvironmentSshTargetMetadata(remoteEnvironmentId).catch(() => {})
+      } else if (editingId) {
         await window.api.ssh.updateTarget({ id: editingId, updates: payload.updates })
       } else {
         const result = await window.api.ssh.addTarget({ target: payload.target })
@@ -174,6 +238,10 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
     target: { id: string; label: string },
     requestPlainRemove: (target: { id: string; label: string }) => void
   ): void => {
+    if (remoteEnvironmentId) {
+      requestPlainRemove(target)
+      return
+    }
     const stored = targets.find((candidate) => candidate.id === target.id)
     const resolution = resolveSshHostRemoval({
       targetId: target.id,
@@ -192,6 +260,11 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
   }
 
   const removeTargetQuietly = async (id: string): Promise<void> => {
+    if (remoteEnvironmentId) {
+      await removeRuntimeSshTarget(remoteEnvironmentId, id)
+      await refreshRuntimeEnvironmentSshTargetMetadata(remoteEnvironmentId).catch(() => {})
+      return
+    }
     await window.api.ssh.removeTarget({ id })
   }
 
@@ -230,7 +303,14 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
 
   const handleConnect = async (targetId: string): Promise<void> => {
     try {
-      await window.api.ssh.connect({ targetId })
+      if (remoteEnvironmentId) {
+        await connectRuntimeSshTarget(remoteEnvironmentId, targetId)
+        await hydrateRuntimeEnvironmentSshState(remoteEnvironmentId, { force: true }).catch(
+          () => {}
+        )
+      } else {
+        await window.api.ssh.connect({ targetId })
+      }
       recordFeatureInteraction('ssh')
     } catch (err) {
       toastSshConnectFailure(
@@ -242,6 +322,9 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
   }
 
   const handleDisconnect = async (targetId: string): Promise<void> => {
+    if (remoteEnvironmentId) {
+      return
+    }
     try {
       await window.api.ssh.disconnect({ targetId })
       recordFeatureInteraction('ssh')
@@ -269,6 +352,7 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
           onSync={() => void sync()}
           onAdd={openAddTargetForm}
           onRestoreRemoved={() => setRestoreOpen(true)}
+          showConfigActions={remoteEnvironmentId === null}
         />
       </SshHostsHeaderPortal>
       <SshTargetDestructiveActions
@@ -324,17 +408,19 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
         )}
       </SshTargetDestructiveActions>
 
-      <SshRestoreRemovedHostsDialog
-        open={restoreOpen}
-        busy={syncing}
-        onOpenChange={setRestoreOpen}
-        onConfirm={async () => {
-          await sync({ restoreRemoved: true })
-          if (mountedRef.current) {
-            setRestoreOpen(false)
-          }
-        }}
-      />
+      {remoteEnvironmentId === null ? (
+        <SshRestoreRemovedHostsDialog
+          open={restoreOpen}
+          busy={syncing}
+          onOpenChange={setRestoreOpen}
+          onConfirm={async () => {
+            await sync({ restoreRemoved: true })
+            if (mountedRef.current) {
+              setRestoreOpen(false)
+            }
+          }}
+        />
+      ) : null}
 
       {/* Use a modal to keep long-list forms in the viewport (STA-3067). */}
       <SshTargetForm
