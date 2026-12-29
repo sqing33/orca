@@ -35077,6 +35077,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Hide sleeping workspaces again",
+      "show": "Show sleeping workspaces once"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

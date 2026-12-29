@@ -35058,6 +35058,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "再次隐藏休眠工作区",
+      "show": "临时显示休眠工作区"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

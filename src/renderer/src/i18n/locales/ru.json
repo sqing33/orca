@@ -36109,6 +36109,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Снова скрыть спящие рабочие области",
+      "show": "Показать спящие рабочие области один раз"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

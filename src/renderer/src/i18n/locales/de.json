@@ -34927,6 +34927,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Schlafende Arbeitsbereiche wieder ausblenden",
+      "show": "Schlafende Arbeitsbereiche einmalig anzeigen"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

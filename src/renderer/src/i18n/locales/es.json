@@ -35518,6 +35518,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Ocultar de nuevo los espacios de trabajo inactivos",
+      "show": "Mostrar una vez los espacios de trabajo inactivos"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

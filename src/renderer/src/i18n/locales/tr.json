@@ -34927,6 +34927,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Uyuyan çalışma alanlarını yeniden gizle",
+      "show": "Uyuyan çalışma alanlarını bir kez göster"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

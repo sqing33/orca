@@ -81,6 +81,10 @@
     "failed": "無法開啟檔案。"
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "再次隱藏休眠工作區",
+      "show": "暫時顯示休眠工作區"
+    },
     "botsSplit": {
       "resize": "調整 bots 與專案的大小"
     },

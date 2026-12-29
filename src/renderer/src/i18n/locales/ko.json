@@ -34921,6 +34921,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "절전된 워크스페이스 다시 숨기기",
+      "show": "절전된 워크스페이스 임시 표시"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },

@@ -35528,6 +35528,10 @@
     }
   },
   "sidebar": {
+    "sleepingPeek": {
+      "hide": "Ocultar novamente os espaços de trabalho suspensos",
+      "show": "Mostrar uma vez os espaços de trabalho suspensos"
+    },
     "agentMarkStack": {
       "summary": "{{agents}} · {{status}}"
     },
