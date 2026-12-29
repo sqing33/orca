@@ -16,7 +16,7 @@ import { readAcpSessionEvent } from '../acp/protocol/acp-session-events'
 export const MCODE_DELEGATION_UPDATE_METHOD = 'mcode/session/delegation_update'
 export const MCODE_DELEGATION_TRANSCRIPT_METHOD = 'mcode/session/delegation/transcript'
 const MCODE_DELEGATION_TRANSCRIPT_EVENT = 'mcode/session/delegation_transcript_update'
-const TRANSCRIPT_PAGE_LIMIT = 200
+const TRANSCRIPT_PAGE_LIMIT = 100
 
 const memberSchema = lazyZodSchema(() =>
   z.looseObject({

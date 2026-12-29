@@ -190,7 +190,7 @@ describe('MiniMax Code delegation roster', () => {
     expect(requests).toEqual([
       [
         MCODE_DELEGATION_TRANSCRIPT_METHOD,
-        { sessionId: ROOT, targetSessionId: 'mvs_transcript', limit: 200 }
+        { sessionId: ROOT, targetSessionId: 'mvs_transcript', limit: 100 }
       ]
     ])
   })
