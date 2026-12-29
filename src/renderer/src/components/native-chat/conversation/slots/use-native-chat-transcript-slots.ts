@@ -211,7 +211,10 @@ export function useNativeChatTranscriptSlots(
       ? liveTail.thoughts.filter((index) => sharesClock(structureRows[index]!))
       : NO_THOUGHTS
   }, [liveTail, shownPauses, startedAt, structureRows])
-  const draws = tailRow === 'activity' && !nativeChatLiveLineYields({ ...line, thinking }, liveTail)
+  // mcode alternates short thoughts and tool calls; keep one live line in place instead of remounting it.
+  const draws =
+    tailRow === 'activity' &&
+    (agentName === 'minimax-code' || !nativeChatLiveLineYields({ ...line, thinking }, liveTail))
   // Their words can grow between saves; nothing else of the transcript is read here.
   const thoughtRows = pause.length > 0 ? messages : NO_ROWS
   const [turnWatch] = useState(createNativeChatTurnWatch)
