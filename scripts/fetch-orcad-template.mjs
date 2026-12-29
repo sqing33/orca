@@ -60,7 +60,8 @@ function assertSameSource(baseManifest, otherManifest, label) {
     )
   }
   const diffs = commonDiff(baseManifest, otherManifest)
-  if (diffs.some((k) => !k.startsWith('out/mobile-web/'))) {
+  // out/mobile-web 随 runner 环境不同、out/package.json 只差 commit 字段，都不代表源码不同。
+  if (diffs.some((k) => !k.startsWith('out/mobile-web/') && k !== 'out/package.json')) {
     fail(
       `${label}: common files differ (${diffs.length}: ${diffs.slice(0, 5).join(', ')}); ` +
         'templates were built from different source commits — rerun the Linux template workflow'
