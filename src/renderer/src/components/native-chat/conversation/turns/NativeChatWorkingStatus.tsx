@@ -198,3 +198,23 @@ export function NativeChatWorkingStatus({
     line
   )
 }
+
+/** The running turn's whole time, drawn again beside the transcript's live line. */
+export function NativeChatTurnElapsed({
+  startedAt
+}: {
+  startedAt: number | null
+}): React.JSX.Element {
+  const t = useTranslate()
+  const elapsedSeconds = useNativeChatElapsedSeconds(startedAt, true)
+  const { key, duration } = describeNativeChatTurnStatus({ workedSeconds: null, elapsedSeconds }, t)
+  return (
+    <span
+      aria-hidden
+      className="shrink-0 text-sm tabular-nums text-chat-foreground-faint"
+      data-native-chat-turn-elapsed=""
+    >
+      {turnStatusLabel(key, duration, t)}
+    </span>
+  )
+}

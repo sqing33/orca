@@ -1,4 +1,3 @@
-import { useContext } from 'react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
@@ -12,7 +11,6 @@ import { deriveNativeChatRowContent } from '#shared/native-chat/transcript/row-c
 import { NativeChatReasoningTranslatedBody } from './translation/NativeChatReasoningTranslatedBody'
 import { NativeChatTimelineRightSlot } from '../events/native-chat-timeline-row'
 import { NativeChatToolRunIcon } from '../../tools/lines/NativeChatToolIcon'
-import { NativeChatShownPausesContext } from '../../conversation/turns/NativeChatLiveClock'
 import { useNativeChatDisclosure } from '../disclosure/native-chat-disclosure-store'
 import {
   NativeChatReplyRevealsContext,
@@ -23,27 +21,9 @@ function translatedHeadline(
   headline: NativeChatReasoningHeadline,
   t: Translate = translate
 ): string {
-  if (headline.kind === 'thoughtFor') {
-    return t('components.native-chat.thoughtForDuration', 'Thought for {{duration}}', {
-      duration: headline.duration
-    })
-  }
   return headline.kind === 'thought'
     ? t('components.native-chat.thought', 'Thought')
     : t('components.native-chat.reasoning', 'Reasoning')
-}
-
-/** The pause's time for its headline: the last second the live line showed, where this chat saw it. That
- *  line stands still in a hidden window, so a thought that outran it keeps its own time, unless that holds a retry. */
-function pauseTimes(
-  { state, timestamp, completedAt }: NativeChatMessage,
-  { seconds: shownSeconds, heldUp }: { seconds?: number; heldUp?: boolean } = {}
-): Pick<NativeChatMessage, 'state' | 'completedAt' | 'timestamp'> {
-  const shownUntil = (timestamp ?? 0) + (shownSeconds ?? 0) * 1000
-  const outran = !heldUp && completedAt !== undefined && completedAt >= shownUntil + 2000
-  return shownSeconds === undefined || completedAt === undefined || outran
-    ? { state, timestamp, completedAt }
-    : { state, timestamp, completedAt: shownUntil }
 }
 
 export function NativeChatReasoningRow({
@@ -57,7 +37,6 @@ export function NativeChatReasoningRow({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const newest = thoughts.at(-1)!
-  const shown = useContext(NativeChatShownPausesContext).get(newest.id)
   // Keyed like the live line, so a block opened while it streamed lands open, and windowing keeps it.
   const disclosureKey = nativeChatReasoningDisclosureKey(thoughts[0]!.id)
   const disclosure = useNativeChatDisclosure(disclosureKey, false)
@@ -70,7 +49,7 @@ export function NativeChatReasoningRow({
   }
   const label = t('components.native-chat.reasoning', 'Reasoning')
   const headline = translatedHeadline(
-    nativeChatReasoningHeadline(pauseTimes(newest, shown), { live: turnIsWorking }, t),
+    nativeChatReasoningHeadline(newest, { live: turnIsWorking }),
     t
   )
 

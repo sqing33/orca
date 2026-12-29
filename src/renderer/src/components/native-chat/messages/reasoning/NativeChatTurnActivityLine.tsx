@@ -35,8 +35,9 @@ import { useNativeChatDisclosure } from '../disclosure/native-chat-disclosure-st
 import {
   NativeChatLiveSweep,
   NativeChatTextsAppearingContext,
-  NativeChatThinkingLabel
+  NativeChatThinkingRecorder
 } from '../../conversation/turns/NativeChatLiveClock'
+import { NativeChatTurnElapsed } from '../../conversation/turns/NativeChatWorkingStatus'
 import { NativeChatToolRunIcon } from '../../tools/lines/NativeChatToolIcon'
 import { useRetryCountdownSeconds } from './use-retry-countdown-seconds'
 
@@ -242,17 +243,20 @@ function retryCause(
 const pauseWords = ({ earlier = [], markdown }: NativeChatLiveReasoning): string =>
   [...earlier, markdown].join('\n\n')
 
-/** Keep the clock in the turn bar; this tail shows activity or discloses open reasoning. */
+/** The running turn's tail line: live activity or open reasoning, with the turn's whole time. */
 export function NativeChatTurnActivityLine({
   line,
   context,
-  above
+  above,
+  turnStartedAt
 }: {
   line: NativeChatLiveLine
   /** The transcript's, so reasoning held while the window was hidden is drawn at once too. */
   context?: Pick<NativeChatTranscriptRowContext, 'heldTextSession' | 'savesAsRepliesGrow'>
   /** Thinking sits the small gap below its own turn's rows, the full one below a person's message. */
   above?: NativeChatTranscriptSlot
+  /** The turn's start: where set, the line repeats the turn bar's whole-turn time. */
+  turnStartedAt?: number | null
 }): React.JSX.Element | null {
   const t = useTranslate()
   const textsAppearing = useContext(NativeChatTextsAppearingContext)
@@ -290,28 +294,10 @@ export function NativeChatTurnActivityLine({
   if (textsAppearing > 0 && waits && !open) {
     return null
   }
-  const clock = thinking ? (
-    <NativeChatThinkingLabel
-      startedAt={line.startedAt ?? null}
-      endedAt={line.endedAt}
-      thoughtId={line.reasoning?.rowIds?.at(-1)}
-      headed={headline}
-    />
-  ) : null
   const shimmeringLabel = (
     <span id={labelId} className="relative min-w-0 truncate tabular-nums text-muted-foreground">
-      {thinking && !headline ? (
-        <>
-          {/* Announced once: the visible words change every second. */}
-          <span className="sr-only">{label}</span>
-          {clock}
-        </>
-      ) : (
-        <>
-          {label}
-          <NativeChatLiveSweep words={label} />
-        </>
-      )}
+      {label}
+      <NativeChatLiveSweep words={label} />
     </span>
   )
   return (
@@ -350,7 +336,14 @@ export function NativeChatTurnActivityLine({
         ) : (
           shimmeringLabel
         )}
-        {headline ? clock : null}
+        {thinking ? (
+          <NativeChatThinkingRecorder
+            startedAt={line.startedAt ?? null}
+            endedAt={line.endedAt}
+            thoughtId={line.reasoning?.rowIds?.at(-1)}
+          />
+        ) : null}
+        {turnStartedAt === undefined ? null : <NativeChatTurnElapsed startedAt={turnStartedAt} />}
         {reasoning ? (
           <>
             <NativeChatTimelineRightSlot kind="chevron" open={open} className="ms-0 size-3.5" />

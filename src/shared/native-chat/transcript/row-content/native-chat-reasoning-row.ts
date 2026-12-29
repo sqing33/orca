@@ -1,10 +1,8 @@
 // Derive reasoning disclosure/headlines from host start/end facts so desktop/mobile show the same lifecycle.
 
 import { isRootAgentJournalItem } from '../../../agent-session/journal/agent-session-journal-producer'
-import { englishTranslate, type CopyTranslate } from '../../../i18n/english-translate'
 import { isNativeChatThought } from './native-chat-narration'
 import { deriveNativeChatRowContent, nativeChatRowRendersContent } from './native-chat-row-content'
-import { formatNativeChatDuration } from '../turns/native-chat-turn-status'
 import type { NativeChatMessage } from '../../native-chat-types'
 
 /** An open reasoning block and the text it has so far. */
@@ -80,46 +78,26 @@ export function nativeChatReasoningDisclosureKey(messageId: string): string {
 export type NativeChatReasoningHeadline =
   /** From a host that kept no lifecycle, or not yet ended: nothing is claimed. */
   | { kind: 'reasoning' }
-  /** Ended, with no span the host saw. */
+  /** Ended. */
   | { kind: 'thought' }
-  | { kind: 'thoughtFor'; duration: string }
 
 /** `live`: the row is drawn inside its working turn or working subagent. */
 export function nativeChatReasoningHeadline(
-  message: Pick<NativeChatMessage, 'state' | 'completedAt' | 'timestamp'>,
-  { live }: { live: boolean },
-  t: CopyTranslate = englishTranslate
+  message: Pick<NativeChatMessage, 'state'>,
+  { live }: { live: boolean }
 ): NativeChatReasoningHeadline {
   // Not ended yet, so it claims no past tense.
-  if (message.state === undefined || (live && message.state !== 'completed')) {
-    return { kind: 'reasoning' }
-  }
-  // An open row in a turn that is no longer live ended unseen, so it claims no duration.
-  if (
-    message.state !== 'completed' ||
-    message.completedAt === undefined ||
-    message.timestamp === null
-  ) {
-    return { kind: 'thought' }
-  }
-  return {
-    kind: 'thoughtFor',
-    duration: formatNativeChatDuration(
-      Math.max(1, (message.completedAt - message.timestamp) / 1000),
-      t
-    )
-  }
+  return message.state === undefined || (live && message.state !== 'completed')
+    ? { kind: 'reasoning' }
+    : { kind: 'thought' }
 }
 
-/** English copy for clients without a translation catalog; desktop translates the same three. */
+/** English copy for clients without a translation catalog; desktop translates the same two. */
 const NATIVE_CHAT_REASONING_COPY = {
   reasoning: 'Reasoning',
-  thought: 'Thought',
-  thoughtFor: (duration: string) => `Thought for ${duration}`
+  thought: 'Thought'
 } as const
 
 export function nativeChatReasoningHeadlineText(headline: NativeChatReasoningHeadline): string {
-  return headline.kind === 'thoughtFor'
-    ? NATIVE_CHAT_REASONING_COPY.thoughtFor(headline.duration)
-    : NATIVE_CHAT_REASONING_COPY[headline.kind]
+  return NATIVE_CHAT_REASONING_COPY[headline.kind]
 }

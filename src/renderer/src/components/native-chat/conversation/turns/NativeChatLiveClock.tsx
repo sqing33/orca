@@ -8,7 +8,6 @@ import {
 } from 'react'
 import { handleShimmerAnimationStart } from '@/components/ui/shared-animation-clock'
 import { useTranslate } from '@/i18n/use-translate'
-import { isWindowVisible } from '@/lib/window-activity/window-visibility-interval'
 import { observeOffscreenAnimation } from '@/lib/window-activity/offscreen-animation-pause'
 import type { NativeChatToolCallBlock } from '#shared/native-chat/native-chat-types'
 import { formatNativeChatDuration } from '#shared/native-chat/transcript/turns/native-chat-duration'
@@ -30,13 +29,10 @@ export function NativeChatLiveSweep({ words }: { words: string }): React.JSX.Ele
   )
 }
 
-/** What "Thinking for" last showed while each thought was the newest, and the start it counted from,
- *  by thought; no seconds while nobody could see it. `heldUp`: a retry or a limit came while it was
- *  still open, so its own time holds that wait too. Written as the clock moves and read once the pause is over, so it redraws nothing. */
-export type NativeChatShownPauses = Map<
-  string,
-  { startedAt: number | null; seconds?: number; heldUp?: boolean }
->
+/** The step each thought was newest under, by thought: equal starts are one pause the live line
+ *  counted without starting over. Written as the clock moves and read once the pause is over, so it
+ *  redraws nothing. */
+export type NativeChatShownPauses = Map<string, { startedAt: number | null }>
 
 /** Whether the live line counted both without starting over: a retry or a limit between them does. */
 export function nativeChatSharesPause(
@@ -111,53 +107,27 @@ export function NativeChatLiveClock(): React.JSX.Element {
   return <StepSeconds seconds={useNativeChatElapsedSeconds(startedAt, true)} />
 }
 
-/** Beside the thoughts' own entries: what the line showed last, with or without a thought. */
-const LAST_SHOWN = 'live-line'
-
-/** Counts from when the turn went quiet. */
-export function NativeChatThinkingLabel({
+/** Keeps the step each thought was counted from for pause grouping; the line no longer shows the count. */
+export function NativeChatThinkingRecorder({
   startedAt,
   endedAt,
-  thoughtId,
-  headed
+  thoughtId
 }: {
   startedAt: number | null
   endedAt?: number
-  /** The pause's newest thought, once it has one. */
   thoughtId?: string
-  /** Its headline stands beside it, so only the seconds are drawn, as a running command's. */
-  headed?: boolean
-}): React.JSX.Element {
-  const t = useTranslate()
+}): null {
   const counted = useNativeChatElapsedSeconds(startedAt, endedAt === undefined)
-  const { shownPauses, inView } = useContext(NativeChatLiveStepContext)
-  // A line that fades out is drawn anew: it keeps the second the live one showed last.
-  const [last] = useState(() => shownPauses.get(LAST_SHOWN))
-  const shownLast = last?.startedAt === startedAt ? last.seconds : undefined
-  const seconds =
-    endedAt === undefined
-      ? counted
-      : (shownLast ?? Math.floor((endedAt - (startedAt ?? endedAt)) / 1000))
+  const { shownPauses } = useContext(NativeChatLiveStepContext)
   useEffect(() => {
-    const seen = inView && isWindowVisible()
-    shownPauses.set(LAST_SHOWN, { startedAt, ...(seen ? { seconds } : {}) })
-    const before = thoughtId === undefined ? undefined : shownPauses.get(thoughtId)
-    // A clock that started over counts for a thought only once it is seen to go on: it may just be ending.
-    if (thoughtId !== undefined && (!before || before.startedAt === startedAt || seconds > 0)) {
-      const held = before?.heldUp ? before : undefined
-      shownPauses.set(thoughtId, { ...held, startedAt, ...(seen ? { seconds } : {}) })
+    if (thoughtId === undefined) {
+      return
     }
-  }, [thoughtId, seconds, shownPauses, startedAt, inView])
-  if (headed) {
-    return <StepSeconds seconds={seconds} />
-  }
-  const words = t('components.native-chat.status.thinkingFor', 'Thinking for {{duration}}', {
-    duration: formatNativeChatDuration(seconds, t)
-  })
-  return (
-    <span aria-hidden>
-      {words}
-      <NativeChatLiveSweep words={words} />
-    </span>
-  )
+    const before = shownPauses.get(thoughtId)
+    // A clock that started over counts for a thought only once it is seen to go on: it may just be ending.
+    if (!before || before.startedAt === startedAt || counted > 0) {
+      shownPauses.set(thoughtId, { ...before, startedAt })
+    }
+  }, [thoughtId, counted, shownPauses, startedAt])
+  return null
 }

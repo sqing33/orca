@@ -437,6 +437,11 @@ export function NativeChatMessageList({
                     line={transcript.liveLine}
                     context={rowContext}
                     above={slots.at(-1)}
+                    turnStartedAt={
+                      turnStatuses.active?.workedSeconds === null
+                        ? turnStatuses.active.startedAt
+                        : undefined
+                    }
                   />
                 ) : tail.tailRow === 'awaiting-input' ? (
                   <NativeChatAwaitingInputRow subject={null} pending />
