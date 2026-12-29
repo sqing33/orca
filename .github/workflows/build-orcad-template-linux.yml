@@ -1,0 +1,75 @@
+# 用当前仓库的代码构建 Linux 单 target 的 orcad 部署模板，并发布到本仓库 Releases 的 latest。
+# macOS/Windows 安装包脚本通过 scripts/fetch-orcad-template.mjs 拉取这份模板。
+name: Build Linux orcad template
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'config/**'
+      - 'native/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/build-orcad-template-linux.yml'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: build-orcad-template-linux
+  cancel-in-progress: true
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  TARGET: linux-x64-glibc
+
+jobs:
+  template:
+    name: Build and publish the Linux orcad template
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          (cd native && rustup toolchain install && rustup target add "$(uname -m)-unknown-linux-musl") || true
+
+      - name: Build this runner's template slot
+        run: |
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/build-orcad-prebuilds.mjs --slot="$TARGET"
+          pnpm build:orcad-prebuilds --smoke
+
+      - uses: ./.github/actions/build-mobile-web-bundle
+
+      - name: Build the Linux-only template
+        run: pnpm build:orcad-template --targets "$TARGET"
+
+      - name: Pack the template
+        run: |
+          cd out
+          tar -czf orcad-template-linux-x64-glibc.tar.gz orcad-template
+          sha256sum orcad-template-linux-x64-glibc.tar.gz > orcad-template-linux-x64-glibc.tar.gz.sha256
+
+      - name: Publish to the latest template release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view orcad-template-latest >/dev/null 2>&1 || \
+            gh release create orcad-template-latest --target "$GITHUB_SHA" --title 'orcad-template latest' --notes "Linux orcad deployment template built from $GITHUB_SHA" --latest
+          gh release upload orcad-template-latest out/orcad-template-linux-x64-glibc.tar.gz out/orcad-template-linux-x64-glibc.tar.gz.sha256 --clobber
+          gh release edit orcad-template-latest --latest

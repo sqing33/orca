@@ -117,17 +117,15 @@ fi
 # 5) Electron 原生运行时（脚本自带加载探测与 addon mtime/架构检查，可用则秒过）
 pnpm run ensure:electron-runtime
 
-# 6) 本地安装包不随附 orcad 部署模板：残留模板会在 afterPack 校验失败（与 Windows 脚本一致）
-if [ -d out/orcad-template ]; then
-  echo "移除 out/orcad-template（本地构建不打包 orcad 部署模板）"
-  rm -rf out/orcad-template
-fi
+# 6) 拉取并校验本仓库 Releases latest 的 Linux orcad 部署模板
+node scripts/fetch-orcad-template.mjs
 
-# 7) 本地打包（复用第 5 步准备好的 Electron native runtime，避免 electron-builder 每次 --force 重编）
+# 7) 本地打包：随附 out/orcad-template（Linux 单 target 模板，afterPack 按清单内 target 校验）
+# 复用第 5 步准备好的 Electron native runtime，避免 electron-builder 每次 --force 重编
 case "$(uname -m)" in
   arm64) arch=arm64 ;;
   *) arch=x64 ;;
 esac
-ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --"$arch" --publish never
+ORCA_ORCAD_TEMPLATE_ALLOW_PARTIAL=1 ORCA_REQUIRE_ORCAD_TEMPLATE=1 ORCA_REUSE_PREPARED_NATIVE_RUNTIME=1 node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --"$arch" --publish never
 
 echo "完成：dist/orca-macos-$arch.dmg"

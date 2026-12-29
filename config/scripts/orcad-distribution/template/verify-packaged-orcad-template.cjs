@@ -270,7 +270,10 @@ function verifyTarget(resourcesDir, templateDir, target, value, schemaVersion, s
   requireExactNames(listFiles(targetDir), inventory, `${target} file inventory`)
 }
 
-/** `targets` narrows the inventory for a CI-only partial template; packaging checks them all. */
+/**
+ * `targets` narrows the inventory for a CI-only partial template; packaging checks them all
+ * unless the local build sets ORCA_ORCAD_TEMPLATE_ALLOW_PARTIAL=1 to trust the manifest's target list.
+ */
 function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARGETS) {
   const templateDir = join(resourcesDir, 'orcad-template')
   const manifest = requireRecord(readManifest(templateDir), 'manifest')
@@ -333,11 +336,22 @@ function verifyPackagedOrcadTemplate(resourcesDir, targets = ORCAD_TEMPLATE_TARG
   }
 
   const manifestTargets = requireRecord(manifest.targets, 'targets')
+  const allowPartial = process.env.ORCA_ORCAD_TEMPLATE_ALLOW_PARTIAL === '1'
+  if (allowPartial) {
+    for (const target of Object.keys(manifestTargets)) {
+      if (!ORCAD_TEMPLATE_TARGETS.includes(target) && !COMPAT_SERVER_TARGETS.includes(target)) {
+        throw new Error(`[verify-packaged-orcad-template] unknown target ${target}`)
+      }
+    }
+  }
   // Compat targets are optional: a build without the compat slot omits them.
   const compatTargets = COMPAT_SERVER_TARGETS.filter((target) =>
     Object.hasOwn(manifestTargets, target)
   )
-  const expectedTargets = [...targets, ...compatTargets]
+  const expectedTargets = allowPartial ? Object.keys(manifestTargets) : [...targets, ...compatTargets]
+  if (allowPartial && expectedTargets.length === 0) {
+    throw new Error('[verify-packaged-orcad-template] partial template declares no targets')
+  }
   requireExactNames(Object.keys(manifestTargets), expectedTargets, 'target manifest inventory')
   requireExactNames(
     readdirSync(join(templateDir, ORCAD_TEMPLATE_TARGETS_DIR)),
