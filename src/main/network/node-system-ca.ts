@@ -169,13 +169,17 @@ export async function directFetchWithOsTrust(
     ) &&
     ('bun' in process.versions || !hasCustomGlobalDispatcher())
   ) {
-    const ca = await getOsTrustCa()
-    if (ca) {
-      const trust =
-        'bun' in process.versions
-          ? { tls: { ca: [...ca] } }
-          : { dispatcher: await getNodeOsTrustDispatcher(ca) }
-      requestInit = { ...init, ...trust }
+    try {
+      const ca = await getOsTrustCa()
+      if (ca) {
+        const trust =
+          'bun' in process.versions
+            ? { tls: { ca: [...ca] } }
+            : { dispatcher: await getNodeOsTrustDispatcher(ca) }
+        requestInit = { ...init, ...trust }
+      }
+    } catch {
+      // The orcad bundle prunes undici; Node's bundled CAs still reach the same HTTPS hosts.
     }
   }
   beforeSend?.()
