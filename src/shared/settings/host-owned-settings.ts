@@ -2,6 +2,11 @@ import * as z from 'zod'
 import type { GlobalSettings } from './global-settings-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned-integrations'
+import { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS } from '../agent-accounts/automatic-switch-providers'
+import {
+  finiteTimestamp,
+  mergeAutomaticAccountSwitchHandledCuts
+} from './automatic-switch-walk-cuts'
 export * from './automatic-switch-walk-cuts'
 import {
   ProviderAccountOrderSchema,
@@ -10,7 +15,7 @@ import {
 import { PausedAccountsSchema } from './paused-accounts'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
-import * as promptSuggestionsHost from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
+import { PromptSuggestionPredictorSchema } from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import { AGENT_GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '../agent-instructions/agent-global-instructions'
 import {
@@ -29,109 +34,234 @@ import {
 /** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
 export type SettingScope = 'host' | 'this-computer'
 
-export * from './host-owned-automatic-account-switching'
+export type AutomaticAccountSwitching = boolean
+export { AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS }
+export type AutomaticAccountSwitchProvider = (typeof AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS)[number]
+export type AccountCooldowns = Partial<
+  Record<AutomaticAccountSwitchProvider, Record<string, number>>
+>
+export type AutomaticAccountSwitchHandledCuts = Partial<
+  Record<AutomaticAccountSwitchProvider, string[]>
+>
+export type AutomaticAccountSwitchFloors = Partial<Record<AutomaticAccountSwitchProvider, number>>
+export type AutomaticAccountSwitchSettings = {
+  automaticAccountSwitching?: AutomaticAccountSwitching
+  accountCooldowns?: AccountCooldowns
+  // Refusal time + 5h. Older versions treat equality with the end as a guess, so offset exact provider matches by 1ms.
+  accountFallbackCooldowns?: AccountCooldowns
+  automaticAccountSwitchHandledCuts?: AutomaticAccountSwitchHandledCuts
+  // When a person last picked the host account or turned switching off; earlier quota stops never switch.
+  automaticAccountSwitchFloors?: AutomaticAccountSwitchFloors
+  // Read-only upgrade floor from pre-cooldown settings.json; never written.
+  automaticAccountSwitchHistory?: Partial<
+    Record<AutomaticAccountSwitchProvider, { through?: unknown }>
+  >
+}
+export { cutCooldownResetAt } from './account-fallback-cooldowns'
 
-/** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
-const HostOwnedSettingsSchema = z.object({
-  branchPrefix: z.enum(['git-username', 'custom', 'none']),
-  branchPrefixCustom: z.string(),
-  workspaceDir: z.string(),
-  nestWorkspaces: z.boolean(),
-  refreshLocalBaseRefOnWorktreeCreate: z.boolean(),
-  localBaseRefSuggestionDismissed: z.boolean(),
-  codexShareHistoryAcrossAccounts: z.boolean(),
-  codexTerminalServerIsolation: z.boolean(),
-  providerAccountOrder: ProviderAccountOrderSchema,
-  automaticAccountSwitching: z.boolean(),
-  pausedAccounts: PausedAccountsSchema,
-  deleteChatHistoryWithWorkspace: z.boolean(),
-  deleteOrcaChatsWithWorkspace: z.boolean(),
-  deleteAgentTranscriptsWithWorkspace: z.boolean(),
-  nativeChatAutoName: z.boolean(),
-  nativeChatResumeWorkOnRestart: z.boolean(),
-  antigravityChatNaming: z.boolean(),
-  nativeChatAutoContinueAfterUsageLimit: z.boolean(),
-  nativeChatIdleStopMinutes: z.number().min(0),
-  nativeChatIdleCompaction: z.boolean(),
-  nativeChatBackgroundCompaction: z.boolean(),
-  nativeChatClaudeArtifactTool: z.boolean(),
-  ...promptSuggestionsHost.PROMPT_SUGGESTIONS_HOST_SETTING_SCHEMA,
-  nativeChatInheritShellEnvironment: z.boolean(),
+export function automaticAccountSwitchAfter(
+  settings: AutomaticAccountSwitchSettings,
+  provider?: AutomaticAccountSwitchProvider
+): number {
+  if (settings.automaticAccountSwitching !== true) {
+    return Infinity
+  }
+  if (!provider) {
+    return 0
+  }
+  return Math.max(
+    finiteTimestamp(settings.automaticAccountSwitchHistory?.[provider]?.through),
+    finiteTimestamp(settings.automaticAccountSwitchFloors?.[provider])
+  )
+}
+/** A person decided what the host runs: quota stops that ended by `now` no longer move it. */
+export function dismissAutomaticAccountSwitchCuts(
+  settings: Pick<AutomaticAccountSwitchSettings, 'automaticAccountSwitchFloors'>,
+  providers: readonly AutomaticAccountSwitchProvider[],
+  now = Date.now()
+): Required<Pick<AutomaticAccountSwitchSettings, 'automaticAccountSwitchFloors'>> {
+  const floors: AutomaticAccountSwitchFloors = {}
+  for (const provider of AUTOMATIC_ACCOUNT_SWITCH_PROVIDERS) {
+    const floor = Math.max(
+      finiteTimestamp(settings.automaticAccountSwitchFloors?.[provider]),
+      providers.includes(provider) ? now : 0
+    )
+    if (floor > 0) {
+      floors[provider] = floor
+    }
+  }
+  return { automaticAccountSwitchFloors: floors }
+}
+export function readAutomaticAccountSwitchHandledCuts(
+  settings: Pick<AutomaticAccountSwitchSettings, 'automaticAccountSwitchHandledCuts'>,
+  provider: AutomaticAccountSwitchProvider
+): Set<string> {
+  const raw = settings.automaticAccountSwitchHandledCuts?.[provider]
+  return new Set(Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [])
+}
+export function restoreAutomaticAccountSwitchProviderMap<T>(
+  current: Partial<Record<AutomaticAccountSwitchProvider, T>> | undefined,
+  provider: AutomaticAccountSwitchProvider,
+  previous: T | undefined
+): Partial<Record<AutomaticAccountSwitchProvider, T>> | undefined {
+  const next = { ...current }
+  if (previous === undefined) {
+    delete next[provider]
+  } else {
+    next[provider] = previous
+  }
+  return Object.keys(next).length > 0 ? next : undefined
+}
+export function nextAutomaticAccountSwitchState(
+  settings: AutomaticAccountSwitchSettings,
+  provider: AutomaticAccountSwitchProvider,
+  cooldownKey: string | undefined,
+  resetAt: number,
+  handledCutIds: readonly string[],
+  now: number,
+  extraCooldowns?: Readonly<Record<string, number>>
+): Pick<AutomaticAccountSwitchSettings, 'accountCooldowns' | 'automaticAccountSwitchHandledCuts'> {
+  const nextCooldowns: Record<string, number> = {}
+  const addCooldowns = (source: Readonly<Record<string, number>> | undefined) => {
+    for (const [key, until] of Object.entries(source ?? {})) {
+      if (Number.isFinite(until) && until > now) {
+        nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
+      }
+    }
+  }
+  addCooldowns(settings.accountCooldowns?.[provider])
+  if (cooldownKey && Number.isFinite(resetAt) && resetAt > now) {
+    nextCooldowns[cooldownKey] = Math.max(nextCooldowns[cooldownKey] ?? 0, resetAt)
+  }
+  addCooldowns(extraCooldowns)
+  const seen = readAutomaticAccountSwitchHandledCuts(settings, provider)
+  return {
+    accountCooldowns: { ...settings.accountCooldowns, [provider]: nextCooldowns },
+    automaticAccountSwitchHandledCuts: {
+      ...settings.automaticAccountSwitchHandledCuts,
+      [provider]: mergeAutomaticAccountSwitchHandledCuts(seen, handledCutIds)
+    }
+  }
+}
+
+type HostSetting<S extends z.ZodType> = {
+  schema: S
+  /** What the host acts on when its profile has no usable value. */
+  fallback: z.output<S>
+}
+const hostSetting = <S extends z.ZodType>(
+  schema: () => S,
+  fallback: z.output<S>
+): HostSetting<S> => ({ schema: lazyZodSchema(schema), fallback })
+const hostSwitch = (fallback: boolean): HostSetting<z.ZodBoolean> =>
+  hostSetting(() => z.boolean(), fallback)
+
+/** Settings a host reads for its own work, so Settings edits them on the host its picker names.
+ *  Hosts report them in this order. */
+const HOST_OWNED_SETTINGS = {
+  branchPrefix: hostSetting(() => z.enum(['git-username', 'custom', 'none']), 'git-username'),
+  branchPrefixCustom: hostSetting(() => z.string(), ''),
+  workspaceDir: hostSetting(() => z.string(), ''),
+  nestWorkspaces: hostSwitch(true),
+  refreshLocalBaseRefOnWorktreeCreate: hostSwitch(false),
+  localBaseRefSuggestionDismissed: hostSwitch(false),
+  codexShareHistoryAcrossAccounts: hostSwitch(true),
+  codexTerminalServerIsolation: hostSwitch(true),
+  providerAccountOrder: hostSetting(() => ProviderAccountOrderSchema, {}),
+  automaticAccountSwitching: hostSwitch(false),
+  pausedAccounts: hostSetting(() => PausedAccountsSchema, {}),
+  deleteChatHistoryWithWorkspace: hostSwitch(false),
+  deleteOrcaChatsWithWorkspace: hostSwitch(false),
+  deleteAgentTranscriptsWithWorkspace: hostSwitch(false),
+  nativeChatAutoName: hostSwitch(true),
+  nativeChatResumeWorkOnRestart: hostSwitch(false),
+  antigravityChatNaming: hostSwitch(false),
+  nativeChatAutoContinueAfterUsageLimit: hostSwitch(true),
+  nativeChatIdleStopMinutes: hostSetting(
+    () => z.number().min(0),
+    DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
+  ),
+  nativeChatIdleCompaction: hostSwitch(true),
+  nativeChatBackgroundCompaction: hostSwitch(false),
+  nativeChatClaudeArtifactTool: hostSwitch(false),
+  nativeChatPromptSuggestionsFallback: hostSwitch(false),
+  nativeChatPromptSuggestionPredictor: hostSetting(() => PromptSuggestionPredictorSchema, {
+    mode: 'auto'
+  }),
+  nativeChatInheritShellEnvironment: hostSwitch(true),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
-  nativeChatShellEnvironmentVariables: z.array(z.string()),
-  agentGlobalInstructions: z.string().max(AGENT_GLOBAL_INSTRUCTIONS_MAX_LENGTH),
+  nativeChatShellEnvironmentVariables: hostSetting(() => z.array(z.string()), []),
+  agentGlobalInstructions: hostSetting(
+    () => z.string().max(AGENT_GLOBAL_INSTRUCTIONS_MAX_LENGTH),
+    ''
+  ),
   // Launches the host starts itself (CLI, orchestration workers); desktop launches send their own.
-  agentDefaultSurface: z.enum(['chat', 'terminal']),
-  terminalScopeHistoryByWorktree: z.boolean(),
+  agentDefaultSurface: hostSetting(() => z.enum(['chat', 'terminal']), 'terminal'),
+  terminalScopeHistoryByWorktree: hostSwitch(true),
   // Unbounded catalog check omitted so custom/plugin and newer-host theme IDs survive mixed versions.
-  terminalThemeDark: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
-  terminalThemeLight: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
-  terminalUseSeparateLightTheme: z.boolean(),
+  terminalThemeDark: hostSetting(
+    () => z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+    DEFAULT_TERMINAL_THEME_DARK
+  ),
+  terminalThemeLight: hostSetting(
+    () => z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+    DEFAULT_TERMINAL_THEME_LIGHT
+  ),
+  terminalUseSeparateLightTheme: hostSwitch(true),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
-  antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
-  antigravityServerAutoUpdateEnabled: z.boolean(),
-  artifactSharingEnabled: z.boolean(),
-  agentSkillSharingEnabled: z.boolean(),
-  nestedWorkerMaxDepth: z.number().int().min(1),
-  orchestrationWorkerAutoReleaseEnabled: z.boolean(),
+  antigravityGoogleSignIn: hostSetting(() => z.enum(['auto', 'agy', 'orca']), 'auto'),
+  antigravityServerAutoUpdateEnabled: hostSwitch(true),
+  artifactSharingEnabled: hostSwitch(false),
+  agentSkillSharingEnabled: hostSwitch(false),
+  nestedWorkerMaxDepth: hostSetting(() => z.number().int().min(1), NESTED_WORKER_MAX_DEPTH_DEFAULT),
+  orchestrationWorkerAutoReleaseEnabled: hostSwitch(true),
   // The host that runs a worker answers its permission prompts, so the value must live there.
-  orchestrationCoordinatorApprovalsEnabled: z.boolean(),
-  experimentalSlackQuestionCards: z.boolean(),
-  giteaApiBaseUrl: z.string().nullable(),
-  reasoningTranslationEnabled: z.boolean(),
-  reasoningTranslationTargetLanguage: z.enum(REASONING_TRANSLATION_TARGET_SETTINGS),
-  reasoningTranslationDisplay: z.enum(REASONING_TRANSLATION_DISPLAYS),
-  reasoningTranslationTiming: z.enum(REASONING_TRANSLATION_TIMINGS),
-  reasoningTranslationEngine: z.enum(REASONING_TRANSLATION_ENGINES)
-} satisfies { [K in keyof GlobalSettings]?: z.ZodType<Exclude<GlobalSettings[K], undefined>> })
+  orchestrationCoordinatorApprovalsEnabled: hostSwitch(false),
+  experimentalSlackQuestionCards: hostSwitch(false),
+  // The host that owns the clone does the repacking.
+  experimentalShallowCloneRepack: hostSwitch(false),
+  giteaApiBaseUrl: hostSetting(() => z.string().nullable(), null),
+  reasoningTranslationEnabled: hostSwitch(
+    DEFAULT_REASONING_TRANSLATION_SETTINGS.reasoningTranslationEnabled
+  ),
+  reasoningTranslationTargetLanguage: hostSetting(
+    () => z.enum(REASONING_TRANSLATION_TARGET_SETTINGS),
+    DEFAULT_REASONING_TRANSLATION_SETTINGS.reasoningTranslationTargetLanguage
+  ),
+  reasoningTranslationDisplay: hostSetting(
+    () => z.enum(REASONING_TRANSLATION_DISPLAYS),
+    DEFAULT_REASONING_TRANSLATION_SETTINGS.reasoningTranslationDisplay
+  ),
+  reasoningTranslationTiming: hostSetting(
+    () => z.enum(REASONING_TRANSLATION_TIMINGS),
+    DEFAULT_REASONING_TRANSLATION_SETTINGS.reasoningTranslationTiming
+  ),
+  reasoningTranslationEngine: hostSetting(
+    () => z.enum(REASONING_TRANSLATION_ENGINES),
+    DEFAULT_REASONING_TRANSLATION_SETTINGS.reasoningTranslationEngine
+  )
+} satisfies {
+  [K in keyof GlobalSettings]?: HostSetting<z.ZodType<Exclude<GlobalSettings[K], undefined>>>
+}
+
+export type HostOwnedSettingKey = keyof typeof HOST_OWNED_SETTINGS
+type HostOwnedSettingShape = {
+  [K in HostOwnedSettingKey]: (typeof HOST_OWNED_SETTINGS)[K]['schema']
+}
+
+const HostOwnedSettingsSchema = z.object(
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: same keys, each mapped to its own schema; Object.fromEntries loses the pairing.
+  Object.fromEntries(
+    Object.entries(HOST_OWNED_SETTINGS).map(([key, { schema }]) => [key, schema])
+  ) as HostOwnedSettingShape
+)
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
-export type HostOwnedSettingKey = keyof HostOwnedSettings
 
-/** What the host acts on when its profile has no value. */
-const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
-  branchPrefix: 'git-username',
-  branchPrefixCustom: '',
-  workspaceDir: '',
-  nestWorkspaces: true,
-  refreshLocalBaseRefOnWorktreeCreate: false,
-  localBaseRefSuggestionDismissed: false,
-  codexShareHistoryAcrossAccounts: true,
-  codexTerminalServerIsolation: true,
-  providerAccountOrder: {},
-  automaticAccountSwitching: false,
-  pausedAccounts: {},
-  deleteChatHistoryWithWorkspace: false,
-  deleteOrcaChatsWithWorkspace: false,
-  deleteAgentTranscriptsWithWorkspace: false,
-  nativeChatAutoName: true,
-  nativeChatResumeWorkOnRestart: false,
-  antigravityChatNaming: false,
-  nativeChatAutoContinueAfterUsageLimit: true,
-  nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
-  nativeChatIdleCompaction: true,
-  nativeChatBackgroundCompaction: false,
-  nativeChatClaudeArtifactTool: false,
-  ...promptSuggestionsHost.PROMPT_SUGGESTIONS_HOST_SETTING_FALLBACKS,
-  nativeChatInheritShellEnvironment: true,
-  nativeChatShellEnvironmentVariables: [],
-  agentGlobalInstructions: '',
-  agentDefaultSurface: 'terminal',
-  terminalScopeHistoryByWorktree: true,
-  terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
-  terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
-  terminalUseSeparateLightTheme: true,
-  antigravityGoogleSignIn: 'auto',
-  antigravityServerAutoUpdateEnabled: true,
-  artifactSharingEnabled: false,
-  agentSkillSharingEnabled: false,
-  nestedWorkerMaxDepth: NESTED_WORKER_MAX_DEPTH_DEFAULT,
-  orchestrationWorkerAutoReleaseEnabled: true,
-  orchestrationCoordinatorApprovalsEnabled: false,
-  experimentalSlackQuestionCards: false,
-  giteaApiBaseUrl: null,
-  ...DEFAULT_REASONING_TRANSLATION_SETTINGS
-}
+/** The host-owned settings that are plain on/off switches. */
+export type HostOwnedSwitchKey = {
+  [K in HostOwnedSettingKey]: HostOwnedSettings[K] extends boolean ? K : never
+}[HostOwnedSettingKey]
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options
 
@@ -205,7 +335,9 @@ export function resolveHostOwnedSetting<K extends HostOwnedSettingKey>(
   settings: Readonly<Record<string, unknown>>,
   key: K
 ): HostOwnedSettings[K] {
-  return readHostOwnedSetting(settings, key) ?? HOST_OWNED_SETTING_FALLBACKS[key]
+  const declared: { [P in HostOwnedSettingKey]: { fallback: HostOwnedSettings[P] } } =
+    HOST_OWNED_SETTINGS
+  return readHostOwnedSetting(settings, key) ?? declared[key].fallback
 }
 
 /** Every key the host has, so a client can show its value; `withheld` names the ones it has no service for. */

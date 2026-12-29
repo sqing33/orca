@@ -70,21 +70,41 @@ export function resolveStructuredLaunchSeedOptions(
   return narrowStructuredLaunchSeedOptions(resolveNativeChatSessionOptionDefaults(persisted, agent))
 }
 
-function interactiveChatPicks(
-  settings: Pick<GlobalSettings, 'nativeChatSessionOptions'> | null | undefined,
-  agent: AgentType
-) {
-  return settings?.nativeChatSessionOptions?.[agent]?.interactive
+type ClaudeSelection = Partial<
+  Pick<GlobalSettings, 'activeClaudeManagedAccountId' | 'activeClaudeManagedAccountIdsByRuntime'>
+>
+
+export function selectedClaudeAccount(settings: ClaudeSelection | null | undefined): string | null {
+  return (
+    settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
+    settings?.activeClaudeManagedAccountId ??
+    null
+  )
 }
 
-/** Interactive chats fall back to the last picked model and effort when Settings leaves the model open. */
+function accountKey(id: string | null): string {
+  return id === null ? 'system' : `managed:${id}`
+}
+
+export function interactiveChatPicks(
+  settings: (ClaudeSelection & Pick<GlobalSettings, 'nativeChatSessionOptions'>) | null | undefined,
+  agent: AgentType
+) {
+  const saved = settings?.nativeChatSessionOptions?.[agent]
+  return agent === 'claude'
+    ? saved?.interactiveByAccount?.[accountKey(selectedClaudeAccount(settings))]
+    : saved?.interactive
+}
+
+/** Only interactive chats fall back to a remembered pair, and only when Settings leaves the model open. */
 export function structuredLaunchSeedOptions(
   settings:
     | (Pick<
         GlobalSettings,
         'nativeChatSessionOptions' | 'nativeChatPermissionMode' | 'agentLaunchChoices'
       > &
-        NewChatPermissionSettings)
+        NewChatPermissionSettings &
+        ClaudeSelection)
     | null
     | undefined,
   agent: AgentType,
@@ -191,10 +211,14 @@ export function chosenModelOptionPicks(
     : []
 }
 
+// Claude Code keeps these to one session, so one costly chat never sets the level of every later one.
+const CLAUDE_SESSION_ONLY_EFFORTS: readonly SessionOptionValue[] = ['max', 'ultracode']
+
 /** Applies user picks; null means the saved selection stays unchanged. */
 export function applyNativeChatSessionOptionSettingsMutation(
   persisted: PersistedNativeChatSessionOptions | null | undefined,
-  mutation: NativeChatSessionOptionSettingsMutation
+  mutation: NativeChatSessionOptionSettingsMutation,
+  claudeAccountId: string | null = null
 ): PersistedNativeChatSessionOptions | null {
   if (mutation.type === 'apply-picks') {
     const { agent } = mutation
@@ -206,17 +230,26 @@ export function applyNativeChatSessionOptionSettingsMutation(
       })
     }
     const picks = mutation.picks.filter(
-      ({ optionId }) => optionId === 'model' || optionId === 'effort'
+      ({ optionId, value }) =>
+        optionId === 'model' ||
+        (optionId === 'effort' &&
+          !(agent === 'claude' && CLAUDE_SESSION_ONLY_EFFORTS.includes(value)))
     )
     if (!picks.length) {
       return null
     }
     const saved = persisted?.[agent]
+    const key = accountKey(claudeAccountId)
+    const current = agent === 'claude' ? saved?.interactiveByAccount?.[key] : saved?.interactive
     const next = applyNativeChatSessionOptionPicks({
-      persisted: { [agent]: saved?.interactive },
+      persisted: { [agent]: current },
       agent,
       picks
     })
+    if (agent === 'claude') {
+      const interactiveByAccount = { ...saved?.interactiveByAccount, [key]: next[agent]! }
+      return { ...persisted, claude: { ...saved, interactiveByAccount } }
+    }
     return { ...persisted, [agent]: { ...saved, interactive: next[agent] } }
   }
   // Older clients still send catalog-based clearing; observations cannot change a saved pick.

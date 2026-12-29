@@ -14,7 +14,7 @@ import { createNonSecureContextUuid } from '../../../../../shared/identifiers/no
 import { rememberChosenModel } from '@/lib/agent-session/options/native-chat-session-option-settings-write'
 import { structuredAgentSessionTargetForHost } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
-import { captureNativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { captureNativeChatComposerFocusIntent } from '@/lib/text-input/focus/native-chat-composer-focus-intent'
 import {
   agentLaunchPromptOwnership,
   newAgentPromptOutcome
@@ -22,7 +22,7 @@ import {
 import { activeAgentNotesSendFailureMessage } from '@/lib/agent-session/messaging/terminal/active-agent-note-send-result'
 import { getAgentCatalog } from '@/lib/agent-catalog/agent-catalog'
 import { translate } from '@/i18n/i18n'
-import { readAgentMenuTerminalPending } from './agent-menu-launch-facts'
+import { readAgentMenuTerminalPending } from '@/lib/agent-session/launch/routing/agent-menu-launch-facts'
 import {
   botChatDefaults,
   botOfHome
@@ -104,6 +104,7 @@ export function useTabAgentMenuLaunch({
       const chatTarget =
         row.kind === 'chat' ? structuredAgentSessionTargetForHost(row.executionHostId) : null
       if (chosen && chatTarget && !botOfHome(worktreeId)) {
+        // Saved before the chat opens, so a model picked inside it is always the later write.
         const options = chosen.chatSessionOptions ?? chosen.sessionOptions
         rememberChosenModel(chatTarget, agent, options, requestId)
       }

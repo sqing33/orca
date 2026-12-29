@@ -5,7 +5,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
 import { Textarea } from '../../ui/textarea'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,

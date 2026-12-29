@@ -7,12 +7,12 @@ import {
 } from '../../../native-chat/agent-session-wire/startup/structured-agent-session-replay-identity'
 import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { applyStructuredChatWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
-import { ACP_LAUNCH_SPECS } from '../../../acp/launch/acp-launch-registry'
+import { ACP_LAUNCH_SPECS } from '../../../agent-acp/acp-launch-registry'
 import type { AcpLaunchSpec } from '../../../acp/launch/acp-launch-contract'
 import { acpStructuredAgentDefinition } from '../../../acp/session/acp-structured-agent-definitions'
 import {
   acpHostProgramTakesNewChats,
-  resolveAcpLaunchCommandAsync,
+  resolveAcpLaunchCommand,
   selectAcpHostAccountHome,
   selectAcpHostAccountHomeForCatalog
 } from '../../../acp/launch/acp-launch-command'
@@ -21,6 +21,7 @@ import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-struc
 import { CLAUDE_CLI_CONVERSATIONS } from '../../../claude/claude-cli-conversations'
 import { CODEX_CLI_CONVERSATIONS } from '../../../codex/history/journal-views/codex-cli-conversations'
 import { isNativeLocalLocation as supportsCodexStructuredLocation } from '../../../../shared/execution-host/execution-host'
+import { followsDesktopClaudeSelection } from '../../../claude/structured/launch/claude-launch-account'
 import { supportsClaudeStructuredLocation } from '../../../claude/structured/launch/claude-structured-location-support'
 import { supportsAcpStructuredLocation } from '../../../acp/session/acp-structured-location-support'
 import { PI_RPC_RUNTIME_METADATA } from '../../../pi/rpc-runtime-metadata'
@@ -29,9 +30,10 @@ import { MCODE_CLI_CONVERSATIONS } from '../../../minimax-code/structured/mcode-
 import { resolveMcodeInvocation } from '../../../minimax-code/structured/mcode-structured-launch'
 import { MCODE_MINIMUM_VERSIONS } from '../../../minimax-code/app-server/protocol'
 import { supportsSupervisedProviderChildLocation } from '../../../provider-process/supervised-provider-child-location'
-import { minimaxModelCatalogDiscovery } from '../model-catalog/structured-agent-model-catalog-discovery'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { MUSE_MSP_RUNTIME_METADATA } from './muse-msp-runtime-metadata'
+import { ZCODE_RUNTIME_METADATA } from './zcode-runtime-metadata'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
 import {
   resolveStructuredClaudeAccountHomePath,
@@ -39,6 +41,7 @@ import {
 } from '../environment/structured-agent-account-home'
 import {
   acpModelCatalogDiscovery,
+  minimaxModelCatalogDiscovery,
   claudeModelCatalogDiscovery,
   codexModelCatalogDiscovery
 } from '../model-catalog/structured-agent-model-catalog-discovery'
@@ -60,7 +63,10 @@ import type {
 } from './structured-agent-runtime-registration-types'
 
 export type StructuredAgentRuntimeCatalogEntry =
-  | { kind: 'pi' | 'codex' | 'claude' | 'minimax-code'; metadata: StructuredAgentRuntimeMetadata }
+  | {
+      kind: 'pi' | 'muse' | 'codex' | 'claude' | 'zcode' | 'minimax-code'
+      metadata: StructuredAgentRuntimeMetadata
+    }
   | { kind: 'acp'; metadata: StructuredAgentRuntimeMetadata; spec: AcpLaunchSpec }
 
 // Why the host's data folder: a start runs Orca's installed release before PATH.
@@ -71,7 +77,7 @@ function acpChatProgram(spec: AcpLaunchSpec): StructuredAgentChatProgram {
       const env = { ...shellEnv, ...spec.env }
       inheritWindowsDiscoveryPath(shellEnv, env)
       const options = { commandSettings, dataDirectory: getProfileUserDataPath() }
-      return { ...(await resolveAcpLaunchCommandAsync(spec, env, options)), env }
+      return { ...(await resolveAcpLaunchCommand(spec, env, options)), env }
     },
     ...(managedRuntime ? { installable: () => managedRuntime.pin() !== null } : {}),
     // Hosts without the user's own install can install Orca's copy.
@@ -123,7 +129,7 @@ function acpMetadata(spec: AcpLaunchSpec): StructuredAgentRuntimeMetadata {
             resolveLaunch: async (shellEnv, commandSettings) => {
               const env = { ...shellEnv, ...spec.env }
               inheritWindowsDiscoveryPath(shellEnv, env)
-              const invocation = await resolveAcpLaunchCommandAsync(spec, env, {
+              const invocation = await resolveAcpLaunchCommand(spec, env, {
                 commandSettings,
                 dataDirectory: null
               })
@@ -140,13 +146,15 @@ function acpMetadata(spec: AcpLaunchSpec): StructuredAgentRuntimeMetadata {
       { launchEnv, purpose, permissionMode },
       { stateDirectory, hostLaunchEnvironment, hostSettings, launchArgs }
     ) => {
+      const hostModes: Partial<Record<string, string>> | undefined =
+        spec.hostBackend?.spec.permissionModeConfig?.values
       // A host program without the chat's permission mode never takes it; `own` sets none.
       const host =
         spec.hostBackend &&
         (purpose === 'launch' || purpose === 'catalog') &&
         (permissionMode === undefined ||
           permissionMode === 'own' ||
-          spec.hostBackend.spec.permissionModeConfig?.values[permissionMode] !== undefined)
+          hostModes?.[permissionMode] !== undefined)
           ? await hostLaunchEnvironment(spec.agent)
               .then((env) =>
                 purpose === 'catalog'
@@ -203,6 +211,8 @@ async function resolveCodexAccountHomePath(
 // One roster supplies both metadata readers and the host's synchronous adapter factories.
 export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCatalogEntry[] = [
   { kind: 'pi', metadata: PI_RPC_RUNTIME_METADATA },
+  { kind: 'muse', metadata: MUSE_MSP_RUNTIME_METADATA },
+  { kind: 'zcode', metadata: ZCODE_RUNTIME_METADATA },
   {
     kind: 'codex',
     metadata: {
@@ -227,8 +237,9 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
       modelCatalog: claudeModelCatalogDiscovery,
       ...CLAUDE_CLI_CONVERSATIONS,
       supportsLocation: supportsClaudeStructuredLocation,
-      // Without a router a launch keeps the record's home (resolveClaudeStructuredLaunchHome).
-      launchFollowsSelection: () => getClaudeProfileRouter() !== undefined,
+      // With neither, a launch keeps the record's home (prepareClaudeLaunchAccount).
+      launchFollowsSelection: (launchEnv) =>
+        getClaudeProfileRouter() !== undefined || followsDesktopClaudeSelection(launchEnv),
       resolveAccountHome: async ({ launchEnv, location, purpose }, services) =>
         agentSessionAccountHome(
           CLAUDE_STRUCTURED_AGENT,

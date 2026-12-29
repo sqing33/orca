@@ -9,7 +9,7 @@ import type {
   RelayConnectionOpenMessage,
   RelayHostHelloAckMessage
 } from '../control-channel/relay-control-protocol'
-import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
+import type { RelayHostCloseReason } from '#shared/remote-runtime/relay/relay-host-close-reason'
 import type { RelayAssignment } from '../director/relay-http-client'
 import { RelayDataAttachHealth } from './relay-data-attach-health'
 import {
@@ -223,6 +223,7 @@ export class RelayControlOrigin {
       identity: this.options.identity,
       keypair: this.options.keypair,
       appVersion: this.options.appVersion,
+      serverClock: this.options.serverClock,
       ...(overrides
         ? {
             previousGeneration: overrides.previousGeneration,

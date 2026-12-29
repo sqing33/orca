@@ -1,5 +1,6 @@
 import type WebSocket from 'ws'
 import type { E2EEKeypair } from '../../rpc/server/pairing/e2ee-keypair'
+import type { RelayServerClock } from '../director/relay-server-clock'
 import type {
   RelayConnectionOpenMessage,
   RelayDrainMessage,
@@ -19,6 +20,7 @@ export type RelayControlClientOptions = {
   appVersion: string
   previousGeneration?: number
   controlResumeSecret?: string
+  serverClock?: RelayServerClock
   onConnectionOpen: (message: RelayConnectionOpenMessage) => void
   onEnrollBegin?: (request: RelayEnrollBeginMessage) => Promise<RelayEnrollBeginReply>
   onEnrollComplete?: (request: RelayEnrollCompleteMessage) => Promise<RelayEnrollCompleteReply>

@@ -1,4 +1,5 @@
-import type { ProjectRepositoryResolutionModel } from '../project-board/use-mobile-tasks-project-repository-resolution'
+import type { ItemReviewersModel } from '../item-detail/use-mobile-tasks-item-reviewers'
+import type { ProjectBoard } from '../project-board/use-project-board'
 import type { GitHubProjectSettings } from '../project-board/github-project-reference'
 import {
   approvedCreateSetup,
@@ -13,54 +14,33 @@ import { taskSettingsWrite, taskUiStateWrite } from './mobile-task-runtime-opera
 import { patchTaskHydration, type TaskHydration } from './task-queries'
 import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query'
 
-export function useMobileTasksClientSettingsActions(model: ProjectRepositoryResolutionModel) {
+export function useMobileTasksClientSettingsActions(
+  model: ItemReviewersModel,
+  board: Pick<
+    ProjectBoard,
+    | 'githubProjectFieldVisibilityScope'
+    | 'setGithubProjectHiddenFieldIdsByView'
+    | 'setGithubProjectSettings'
+  >
+) {
+  const {
+    githubProjectFieldVisibilityScope,
+    setGithubProjectHiddenFieldIdsByView,
+    setGithubProjectSettings
+  } = board
   const {
     client,
     clientRef,
     repos,
-    githubProjectFieldVisibilityScope,
     hostId,
     setGithubPages,
-    setGithubProjectHiddenFieldIdsByView,
-    setGithubProjectSettings,
     setGithubRepoSlugCache,
     setGithubRepoSources,
     setGithubSourceErrors,
     setGithubSourceFallbacks,
     setGithubCountedTotalPages,
     setItems,
-    setOrcaYamlTrustPrompt,
-    setSetupPrompt,
-    setShowWorkspaceAdvanced,
-    setShowWorkspaceAgentPicker,
-    setShowWorkspaceBaseBranchPicker,
-    setShowWorkspaceCreateRepoPicker,
-    setShowWorkspaceSparsePicker,
     setTrustedOrcaHooks,
-    setWorkspaceAgent,
-    setWorkspaceAgentOverridden,
-    setWorkspaceBaseBranch,
-    setWorkspaceBaseBranchError,
-    setWorkspaceBaseBranchLoading,
-    setWorkspaceBaseBranchQuery,
-    setWorkspaceBaseBranchResults,
-    setWorkspaceBranchAutoName,
-    setWorkspaceBranchNameOverride,
-    setWorkspaceCreateDraft,
-    setWorkspaceDetectedAgentIds,
-    setWorkspaceLastAutoName,
-    setWorkspaceNameDraft,
-    setWorkspaceRepoPickerItem,
-    setWorkspaceSparseDraft,
-    setWorkspaceSparsePresetId,
-    setWorkspaceSparsePresets,
-    setWorkspaceSparsePresetsError,
-    setWorkspaceSparsePresetsLoaded,
-    setWorkspaceSparsePresetsLoading,
-    setWorkspaceSparseReloadKey,
-    setWorkspaceSparseSaving,
-    setWorkspaceSshConnecting,
-    setWorkspaceSshState,
     taskResumeRef,
     taskUiReady,
     trustedOrcaHooks
@@ -87,7 +67,7 @@ export function useMobileTasksClientSettingsActions(model: ProjectRepositoryReso
   )
   // Commit stale-client guards before task-loading passive effects run.
   const resetGitHubItemsState = useCallback(() => {
-    setGithubRepoSources({})
+    setGithubRepoSources((current) => replaceEqualDeep(current, {}))
     setGithubPages([])
     setGithubCountedTotalPages(null)
     setGithubSourceErrors([])
@@ -204,40 +184,6 @@ export function useMobileTasksClientSettingsActions(model: ProjectRepositoryReso
     },
     [client, keepUi, repos, trustedOrcaHooks]
   )
-
-  const resetWorkspaceCreateState = useCallback((): void => {
-    setWorkspaceRepoPickerItem(null)
-    setWorkspaceCreateDraft(null)
-    setWorkspaceNameDraft('')
-    setWorkspaceLastAutoName('')
-    setWorkspaceBranchAutoName('')
-    setWorkspaceBranchNameOverride(undefined)
-    setWorkspaceBaseBranch(null)
-    setWorkspaceBaseBranchQuery('')
-    setWorkspaceBaseBranchResults([])
-    setWorkspaceBaseBranchLoading(false)
-    setWorkspaceBaseBranchError('')
-    setWorkspaceSparsePresets([])
-    setWorkspaceSparsePresetsLoading(false)
-    setWorkspaceSparsePresetsLoaded(false)
-    setWorkspaceSparsePresetsError('')
-    setWorkspaceSparseReloadKey(0)
-    setWorkspaceSparsePresetId(null)
-    setWorkspaceSparseDraft(null)
-    setWorkspaceSparseSaving(false)
-    setWorkspaceAgent(null)
-    setWorkspaceAgentOverridden(false)
-    setWorkspaceDetectedAgentIds(null)
-    setWorkspaceSshState(null)
-    setWorkspaceSshConnecting(false)
-    setShowWorkspaceAgentPicker(false)
-    setShowWorkspaceCreateRepoPicker(false)
-    setShowWorkspaceAdvanced(false)
-    setShowWorkspaceBaseBranchPicker(false)
-    setShowWorkspaceSparsePicker(false)
-    setSetupPrompt(null)
-    setOrcaYamlTrustPrompt(null)
-  }, [])
   return {
     ...model,
     keepLinearWorkspace,
@@ -248,8 +194,7 @@ export function useMobileTasksClientSettingsActions(model: ProjectRepositoryReso
     toggleGitHubProjectFieldVisibility,
     persistRepoSelection,
     persistGitHubProjectSettings,
-    persistSetupHookTrust,
-    resetWorkspaceCreateState
+    persistSetupHookTrust
   }
 }
 

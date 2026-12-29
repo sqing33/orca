@@ -6,7 +6,7 @@ import { RelayRuntimeDialMemory } from '../../../../shared/remote-runtime/contro
 import type { PairedRuntimeConnection } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { NODE_RELAY_CLIENT_PLATFORM } from '../../../../shared/remote-runtime/relay/client/node/node-relay-client-platform'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { relayCredentialStoreFor } from '../connections/runtime-environment-relay-link'
+import { relayCredentialStoreFor } from '../../../runtime/environments/connections/runtime-environment-relay-link'
 
 const VERIFY_TIMEOUT_MS = 15_000
 

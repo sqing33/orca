@@ -12,7 +12,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { choiceMatches, type AgentPickerChoice } from './agent-picker-search-rows'
 import { useTranslate } from '@/i18n/use-translate'
 import { retireAgentPickerDrafts, type AgentPickerSetupIdentity } from './AgentLaunchSetupButton'
-import type { NewTabAgentMenuModel } from './launch-menu/new-tab-agent-menu-model'
+import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import {
   useAgentPickerInventoryEntries,
   type AgentPickerInventorySource
@@ -63,6 +63,7 @@ export function AgentLaunchPickerMenu({
   agent,
   hideSearch,
   initialQuery = '',
+  onQueryChange,
   searchInputRef,
   onSelectAgent,
   defaultAgent,
@@ -85,6 +86,7 @@ export function AgentLaunchPickerMenu({
   hideSearch?: boolean
   /** Seeds the search field; read once when the menu mounts. */
   initialQuery?: string
+  onQueryChange?: (query: string) => void
   /** A supplied ref gives the owning popup control of initial focus. */
   searchInputRef?: Ref<HTMLInputElement>
   onSelectAgent?: (agent: AgentPickerEntry['agent']) => void
@@ -193,7 +195,10 @@ export function AgentLaunchPickerMenu({
                 ? searchAgentsLabel
                 : t('agentPicker.searchAllModelsAndAgents', 'Search all models and agents')
             }
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              onQueryChange?.(event.target.value)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 return

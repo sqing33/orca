@@ -23,7 +23,7 @@ import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { runQuickCommandInNewTab } from '@/lib/terminal/quick-commands/run-quick-command-in-new-tab'
 import type { TerminalQuickCommand } from '../../../../../shared/terminal/quick-commands/terminal-quick-command-types'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import { TabBarQuickCommandsMenu } from './TabBarQuickCommandsMenu'
 import { useQuickCommandEditorPresence } from './quick-command-editor-presence'
@@ -223,12 +223,12 @@ export function TabBarQuickCommandsButton({
     void useAppStore.getState().deleteTerminalQuickCommand(entry.hostId, command.id)
   }
 
-  const handleRun = (entry: HostedTerminalQuickCommand): void => {
+  const handleRun = (entry: HostedTerminalQuickCommand): boolean => {
     if (entry.entryKind === 'project-script') {
       confirmAndRunProjectScript(entry, confirm, t, worktreeId, groupId)
-      return
+      return true
     }
-    runQuickCommandInNewTab({
+    return runQuickCommandInNewTab({
       command: entry.command,
       worktreeId,
       groupId,

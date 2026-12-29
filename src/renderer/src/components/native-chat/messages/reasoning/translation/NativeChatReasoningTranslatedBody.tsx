@@ -14,6 +14,7 @@ type TranslatedBodyProps = {
   markdown: string
   streaming: boolean
   open: boolean
+  growing?: boolean
   rowKey?: string
   savedRevision?: number
 }
@@ -57,6 +58,7 @@ export function NativeChatReasoningTranslatedBody({
   markdown,
   streaming,
   open,
+  growing,
   rowKey,
   savedRevision
 }: TranslatedBodyProps): React.JSX.Element {
@@ -76,6 +78,7 @@ export function NativeChatReasoningTranslatedBody({
 
   const original = (
     <NativeChatReasoningBody
+      growing={growing}
       rowKey={rowKey}
       markdown={markdown}
       streaming={streaming}
@@ -84,6 +87,7 @@ export function NativeChatReasoningTranslatedBody({
   )
   const translated = (
     <NativeChatReasoningBody
+      growing={growing}
       rowKey={rowKey === undefined ? undefined : `${rowKey}:translated`}
       markdown={translatedMarkdown}
       streaming={translation.status === 'translating'}

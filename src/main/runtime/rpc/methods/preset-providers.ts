@@ -26,10 +26,12 @@ export const PRESET_PROVIDER_METHODS = [
   defineMethod({
     name: 'presetProviders.list',
     ...notShared('workspace'),
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: (): Promise<PresetProviderListResult> => readPresetProviderState()
   }),
   defineMethod({
+    callers: { phone: 'refused', teammate: 'refused' },
     name: 'presetProviders.save',
     ...notShared('accounts-admin'),
     params: PresetProviderUpsertParams,
@@ -41,6 +43,7 @@ export const PRESET_PROVIDER_METHODS = [
     }
   }),
   defineMethod({
+    callers: { phone: 'refused', teammate: 'refused' },
     name: 'presetProviders.remove',
     ...notShared('accounts-admin'),
     params: PresetProviderRemoveParams,
@@ -53,12 +56,14 @@ export const PRESET_PROVIDER_METHODS = [
   defineMethod({
     name: 'presetProviders.listModels',
     ...notShared('workspace'),
+    callers: { phone: 'refused', teammate: 'refused' },
     params: PresetProviderListModelsParams,
     handler: async (params): Promise<PresetProviderModelsResult> => ({
       models: await listPresetProviderModels(params.providerId)
     })
   }),
   defineMethod({
+    callers: { phone: 'refused', teammate: 'refused' },
     name: 'presetProviders.setAgentModels',
     ...notShared('accounts-admin'),
     params: PresetProviderSetAgentModelsParams,
@@ -69,6 +74,7 @@ export const PRESET_PROVIDER_METHODS = [
     }
   }),
   defineMethod({
+    callers: { phone: 'refused', teammate: 'refused' },
     name: 'presetProviders.setClaudeSubagentModel',
     ...notShared('accounts-admin'),
     params: PresetProviderSetClaudeSubagentModelParams,

@@ -1,7 +1,7 @@
 import type { RelayControlClientOptions } from './relay-control-client-options'
 import type { default as WebSocket, RawData } from 'ws'
-import { MOBILE_RELAY_CLOSE_CODE } from '../../../../shared/remote-runtime/relay/mobile-relay-close-codes'
-import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
+import { MOBILE_RELAY_CLOSE_CODE } from '#shared/remote-runtime/relay/mobile-relay-close-codes'
+import type { RelayHostCloseReason } from '#shared/remote-runtime/relay/relay-host-close-reason'
 import {
   RelayHostInfoMessageSchema,
   parseRelayControlMessage,
@@ -37,6 +37,16 @@ import { createRelayControlSocket } from './relay-control-socket-factory'
 import { controlWebSocketUrl } from './relay-control-url'
 
 const RELAY_CONTROL_CONNECT_DEADLINE_MS = 15_000
+
+/** The relay closed the control before it became active. */
+export class RelayControlClosedError extends Error {
+  constructor(
+    readonly closeCode: number,
+    message: string
+  ) {
+    super(message)
+  }
+}
 
 export class RelayControlClient {
   private readonly relayOrigin: string
@@ -290,7 +300,8 @@ export class RelayControlClient {
     if (wasConnecting) {
       this.logConnectFailure(`closed_${code}`)
       this.connectReject?.(
-        new Error(
+        new RelayControlClosedError(
+          code,
           this.controlErrorCode
             ? `relay_control_error_${this.controlErrorCode}`
             : `relay_control_closed_${code}`

@@ -218,7 +218,7 @@ export function mcodeLaunchPart(
     }
     const previous = agentSessionProviderHandleChainHead(record.providerHandleChain)
     const instructions = await basis.instructions(
-      linkedSkillsSection((await basis.linkedSkills()).projects, [])
+      linkedSkillsSection(await basis.linkedSkills(), [])
     )
     if (instructions) {
       await deliverMcodeInstructions(cwd, instructions)

@@ -17,7 +17,7 @@ import {
 } from '../images/native-chat-markdown-image-owner'
 import { nativeChatLinkActions } from '../../links/actions/native-chat-link-target-actions'
 import { useNativeChatFileOpen } from '../../links/actions/native-chat-link-click-context'
-import { nativeChatFileType } from '../../files/NativeChatFileCard'
+import { nativeChatFileType } from '#shared/native-chat/attachments/native-chat-text-attachment-references'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 function deliverItemHref(item: NativeChatDeliverAssetItem): string {

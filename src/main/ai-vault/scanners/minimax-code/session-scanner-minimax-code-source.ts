@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { resolveAbsoluteDirOverride } from '../../../../shared/file-access/absolute-dir-override'
-import type { AiVaultAgentSource } from '../../discovery/session-scanner-agent-sources'
+import type { AiVaultAgentSource } from '../../discovery/ai-vault-agent-source'
 
 export function minimaxCodeDataDir(): string {
   return resolveAbsoluteDirOverride(process.env.MINIMAX_DATA_DIR, join(homedir(), '.minimax'))

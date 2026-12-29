@@ -30,6 +30,7 @@ export function expiresAgentModelListing(agent: string): boolean {
     agent === 'claude' ||
     agent === 'codex' ||
     agent === 'pi' ||
+    agent === 'zcode' ||
     agent === 'minimax-code'
   )
 }
@@ -57,6 +58,11 @@ export function usesModelSpecificAcpEfforts(agent: string): boolean {
  *  model lacks rather than running at the agent's default. */
 export function confirmsListedEffortAtSend(agent: string): boolean {
   return agent === 'kiro' || agent === 'dsh'
+}
+
+/** Custom providers name their own levels. Only the selected model's live menu can validate one. */
+export function requiresLiveEffortOption(agent: string): boolean {
+  return agent === 'minimax-code'
 }
 
 export function usesInstalledAgentModelCatalog(agent: string, coherentCatalog?: boolean): boolean {

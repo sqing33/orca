@@ -1,4 +1,5 @@
 import { githubTaskKey, taskItemIdentity } from '../item-detail/github-task-identity'
+import type { ProjectBoard } from '../project-board/use-project-board'
 import { translate } from '../../i18n/mobile-i18n'
 import type { ProjectLoadingActionsModel } from '../project-board/use-mobile-tasks-project-loading-actions'
 import { clearMobileTaskCopyFeedbackTimer } from '../screen/mobile-task-copy-feedback-timer'
@@ -10,12 +11,26 @@ import {
   linearTeamStateListRead
 } from '../item-detail/mobile-task-item-detail-operations'
 
-export function useMobileTasksListAndDetailEffects(model: ProjectLoadingActionsModel) {
+export function useMobileTasksListAndDetailEffects(
+  model: ProjectLoadingActionsModel,
+  board: Pick<
+    ProjectBoard,
+    | 'activeGitHubProject'
+    | 'activeGitHubProjectViewId'
+    | 'appliedGithubProjectSearch'
+    | 'setGithubProjectError'
+    | 'showGitHubProjectPicker'
+  >
+) {
   const {
-    actionItem,
     activeGitHubProject,
     activeGitHubProjectViewId,
     appliedGithubProjectSearch,
+    setGithubProjectError,
+    showGitHubProjectPicker
+  } = board
+  const {
+    actionItem,
     appliedQuery,
     client,
     connectedSources,
@@ -41,7 +56,6 @@ export function useMobileTasksListAndDetailEffects(model: ProjectLoadingActionsM
     setCreateRepoId,
     setCreateTeamId,
     setError,
-    setGithubProjectError,
     setGithubRepoSlugCache,
     setLinearStates,
     setLinearStatesError,
@@ -49,7 +63,6 @@ export function useMobileTasksListAndDetailEffects(model: ProjectLoadingActionsM
     setLinearSubIssueTitle,
     setLinearTeams,
     showCreateTask,
-    showGitHubProjectPicker,
     taskStateHydrated,
     taskUiReady,
     tasksSupported
@@ -126,7 +139,7 @@ export function useMobileTasksListAndDetailEffects(model: ProjectLoadingActionsM
     if (activeGitHubProject && activeGitHubProjectViewId) {
       void loadGitHubProjectTable({ queryOverride: appliedGithubProjectSearch })
     } else if (activeGitHubProject) {
-      void selectGitHubProject(activeGitHubProject)
+      void selectGitHubProject(activeGitHubProject, { reload: true })
     } else {
       void loadGitHubProjects().catch((err) => {
         setGithubProjectError(
@@ -166,11 +179,8 @@ export function useMobileTasksListAndDetailEffects(model: ProjectLoadingActionsM
       return
     }
     if (createSource !== 'linear') {
-      setCreateRepoId((current) =>
-        current && hostedRepos.some((repo) => repo.id === current)
-          ? current
-          : (hostedRepos[0]?.id ?? null)
-      )
+      // A chosen repo whose host drops stays chosen: another repo must not take its issue.
+      setCreateRepoId((current) => current ?? hostedRepos[0]?.id ?? null)
       return
     }
     if (!client) {

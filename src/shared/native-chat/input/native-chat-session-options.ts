@@ -45,7 +45,11 @@ export type SessionOptionDescriptor = {
     | {
         type: 'select'
         currentValue?: string
+        /** Model row only: the model supplying controls when the chat has no confirmed selection. */
+        controlsModelId?: string
         choices: SessionOptionSelectChoice[]
+        /** Original list when choices also includes an unlisted current value for display. */
+        offeredChoices?: readonly SessionOptionSelectChoice[]
         /** Presentation when no value is known; never an input selection. */
         placeholder?: string
         /** What the running agent reports when currentValue delegates to it; presentation only. */
@@ -114,14 +118,27 @@ type SavedSessionOptions = {
 
 // Keep interactive picks separate from dormant model and effort records left by older releases.
 export type PersistedNativeChatSessionOptions = Partial<
-  Record<string, SavedSessionOptions & { interactive?: SavedSessionOptions }>
+  Record<
+    string,
+    SavedSessionOptions & {
+      interactive?: SavedSessionOptions
+      interactiveByAccount?: Record<string, SavedSessionOptions>
+    }
+  >
 >
 
 /** Agents whose new interactive chats start on the last model and effort picked in a chat. */
-export const INTERACTIVE_PICK_AGENTS = ['codex', 'kimi', 'omp', 'opencode', 'minimax-code'] as const
+export const INTERACTIVE_PICK_AGENTS = [
+  'codex',
+  'claude',
+  'kimi',
+  'omp',
+  'opencode',
+  'minimax-code'
+] as const
 
 export function remembersInteractiveChatPicks(
-  agent: string
+  agent: AgentType
 ): agent is (typeof INTERACTIVE_PICK_AGENTS)[number] {
   return INTERACTIVE_PICK_AGENTS.some((candidate) => candidate === agent)
 }
