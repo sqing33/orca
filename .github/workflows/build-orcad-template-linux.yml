@@ -65,3 +65,48 @@ jobs:
           fi
           gh release upload latest -R "$GITHUB_REPOSITORY" out/orcad-template-linux-x64-glibc.tar.gz out/orcad-template-linux-x64-glibc.tar.gz.sha256 --clobber
           gh release edit latest -R "$GITHUB_REPOSITORY" --latest
+
+  darwin_template:
+    name: Build the darwin orcad template (macos-15 trial)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TARGET: darwin-arm64
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/install-node-dependencies
+
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+
+      - name: Build this runner's template slot
+        run: |
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/build-orcad-prebuilds.mjs --slot="$TARGET"
+          pnpm build:orcad-prebuilds --smoke
+
+      - uses: ./.github/actions/build-mobile-web-bundle
+
+      - name: Build the darwin-only template
+        run: pnpm build:orcad-template --targets "$TARGET"
+
+      - name: Pack the template
+        run: |
+          cd out
+          tar -czf orcad-template-darwin-arm64.tar.gz orcad-template
+          shasum -a 256 orcad-template-darwin-arm64.tar.gz > orcad-template-darwin-arm64.tar.gz.sha256
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: orcad-template-darwin-arm64-trial
+          path: out/orcad-template-darwin-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 1
