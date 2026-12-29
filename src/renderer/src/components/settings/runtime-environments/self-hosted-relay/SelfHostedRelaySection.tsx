@@ -261,7 +261,10 @@ export function SelfHostedRelaySection({
       applyHostStatus(result.status)
       if (enabled && !result.ok) {
         toast.error(
-          t('selfHostedRelay.enableNeedsPassword', 'Set a password or generate a key first.')
+          t(
+            'selfHostedRelay.enableNeedsPassword',
+            'Set a connection password or generate a key first.'
+          )
         )
       }
       void refreshHosts()
@@ -296,7 +299,7 @@ export function SelfHostedRelaySection({
       return
     }
     if (!enrollPassword) {
-      setEnrollError(t('selfHostedRelay.passwordRequired', 'Enter the host password or key.'))
+      setEnrollError(t('selfHostedRelay.passwordRequired', 'Enter the connection password or key.'))
       return
     }
     setEnrolling(true)

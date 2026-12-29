@@ -17,6 +17,7 @@
 4 src/main/ai-vault/parse-cache/session-parse-cache-legacy-json.ts
 2 src/main/ai-vault/parse-cache/session-parse-cache-version-files.ts # once per scanner-child database open: list and stat the few cache files; not Electron main
 1 src/main/ai-vault/scan-service/session-scanner-service-spawn.ts
+2 src/main/ai-vault/scanners/minimax-code/session-scanner-minimax-code-index.ts
 3 src/main/ai-vault/scanners/omp/omp-session-root.ts # small fixed profile-dir probes mirroring OMP dirs.ts; one readdir + per-profile candidate checks, not a per-file sweep
 4 src/main/amp/hook-service.ts
 2 src/main/amp/managed-plugin-install-status.ts
@@ -377,9 +378,13 @@
 1 src/main/runtime/agent-session/records/agent-session-record-store-slot.ts
 7 src/main/runtime/agent-session/records/agent-session-runtime-end-record.ts
 1 src/main/runtime/client/navigation/desktop-chat-creation-history.ts
+2 src/main/runtime/environments/connections/runtime-environment-relay-link-entry-store.ts
 9 src/main/runtime/host-instance-identity.ts
+2 src/main/runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store.ts # enrolled device key cache: one load per userDataPath
+2 src/main/runtime/mobile-cloud-relay/enrollment/enrollment-password-store.ts # host enrollment password config: read once when the service is constructed
 2 src/main/runtime/mobile-cloud-relay/pairing/relay-revoke-outbox.ts
 5 src/main/runtime/mobile-cloud-relay/region-selection/relay-region-preference.ts
+3 src/main/runtime/mobile-cloud-relay/self-hosted-relay-config-store.ts # self-hosted Relay config: one-shot startup read plus save/clear
 1 src/main/runtime/orchestration/db/orchestration-database.ts
 3 src/main/runtime/orchestration/db/orchestration-db-file.ts # one-shot set-aside of a corrupt database at open: copy while the failed connection is open (its close checkpoints the WAL away), remove after close
 2 src/main/runtime/push/push-unregister-outbox.ts
@@ -520,7 +525,3 @@
 1 src/shared/terminal/pty/native-process/pty-process-ceiling-state.ts
 2 src/shared/web-client/bundled-web-client-manifest.ts
 3 src/shared/web-client/bundled-web-client-root.ts
-2 src/main/ipc/runtime-environments/connections/runtime-environment-relay-link-entry-store.ts # self-hosted Relay link credentials: one cached load per userDataPath
-2 src/main/runtime/mobile-cloud-relay/enrollment/enrolled-device-key-store.ts # enrolled device key cache: one load per userDataPath
-2 src/main/runtime/mobile-cloud-relay/enrollment/enrollment-password-store.ts # host enrollment password config: read once when the service is constructed
-3 src/main/runtime/mobile-cloud-relay/self-hosted-relay-config-store.ts # self-hosted Relay config: one-shot startup read plus save/clear

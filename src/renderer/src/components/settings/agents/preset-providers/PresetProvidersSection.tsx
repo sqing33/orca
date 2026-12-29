@@ -38,7 +38,7 @@ import {
   PRESET_AGENT_LABELS,
   presetProviderModelParam,
   presetProviderProtocolLabel
-} from './preset-provider-section-helpers'
+} from './preset-provider-display'
 
 const LOCAL_TARGET = { kind: 'local' } as const
 
@@ -257,7 +257,7 @@ export function PresetProvidersSection({
                       onCheckedChange={(checked) => void toggleProvider(provider, checked)}
                     />
                     <Button variant="outline" size="sm" onClick={() => openEditProvider(provider)}>
-                      {t('settings.agents.presetProviders.edit', 'Edit')}
+                      {t('settings.agents.presetProviders.edit', 'Edit provider')}
                     </Button>
                     <Button
                       variant="ghost"

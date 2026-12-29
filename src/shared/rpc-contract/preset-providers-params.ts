@@ -21,8 +21,8 @@ const MODEL_ID_MAX_CHARS = 512
 const MODEL_NAME_MAX_CHARS = 512
 const MODEL_LIMIT = 2000
 
-const providerId = z.string().trim().min(1).max(PROVIDER_ID_MAX_CHARS)
-const modelId = z.string().trim().min(1).max(MODEL_ID_MAX_CHARS)
+const providerId = lazyZodSchema(() => z.string().trim().min(1).max(PROVIDER_ID_MAX_CHARS))
+const modelId = lazyZodSchema(() => z.string().trim().min(1).max(MODEL_ID_MAX_CHARS))
 
 function httpUrl(): z.ZodString {
   return z
@@ -46,13 +46,15 @@ function httpUrl(): z.ZodString {
     }, 'Enter an http or https URL without credentials, query, or fragment')
 }
 
-const providerModelSchema = z.strictObject({
-  providerId,
-  modelId,
-  name: z.string().trim().min(1).max(MODEL_NAME_MAX_CHARS).optional(),
-  contextWindow: z.number().int().positive().optional(),
-  maxOutputTokens: z.number().int().positive().optional()
-})
+const providerModelSchema = lazyZodSchema(() =>
+  z.strictObject({
+    providerId,
+    modelId,
+    name: z.string().trim().min(1).max(MODEL_NAME_MAX_CHARS).optional(),
+    contextWindow: z.number().int().positive().optional(),
+    maxOutputTokens: z.number().int().positive().optional()
+  })
+)
 
 export const PresetProviderUpsertParams = lazyZodSchema(() =>
   z.strictObject({

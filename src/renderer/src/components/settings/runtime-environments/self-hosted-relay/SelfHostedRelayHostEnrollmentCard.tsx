@@ -41,7 +41,7 @@ export function SelfHostedRelayHostEnrollmentCard({
           <p className="text-xs text-muted-foreground">
             {t(
               'selfHostedRelay.hostEnrollmentDescription',
-              'Set a password or generate a one-time key. Devices that join with it get their own credential.'
+              'Set a connection password or generate a one-time key. Devices that join with it get their own credential.'
             )}
           </p>
         </div>

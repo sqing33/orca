@@ -35,6 +35,7 @@ import type { PluginRpcResults } from './plugins/plugin-rpc-results'
 import type { PreflightRpcResults } from './preflight/preflight-rpc-results'
 import type { ProjectRpcResults } from './projects/project-rpc-results'
 import type { ReferenceRpcResults } from './references/reference-rpc-results'
+import type { ReasoningTranslationRpcResults } from './reasoning-translation/reasoning-translation-rpc-results'
 import type { RepoRpcResults } from './repo-rpc-results'
 import type { SessionTabRpcResults } from './session-tabs/session-tab-rpc-results'
 import type { SkillRpcResults } from './skills/skill-rpc-results'
@@ -103,6 +104,7 @@ export type RpcResultByMethod = AccountRpcResults &
   PreflightRpcResults &
   ProjectRpcResults &
   ReferenceRpcResults &
+  ReasoningTranslationRpcResults &
   RepoRpcResults &
   SessionTabRpcResults &
   SkillRpcResults &

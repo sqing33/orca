@@ -24,6 +24,7 @@ import type {
 import type { RuntimeTerminalSend } from '../../terminal/runtime/runtime-terminal-send-contract'
 import type { RuntimeTerminalReveal } from '../../workspace-layout/terminal-surfaces/terminal-pane-reveal'
 import type { WindowTabCreateReply } from './window-tab-start-params'
+import type { ProjectScriptCandidate } from '../../terminal/quick-commands/project-script-candidates'
 
 export type ExactTerminalStopResult = {
   stoppedPtyIds?: string[]
@@ -46,6 +47,7 @@ export type TerminalRpcResults = {
   'terminal.inspectProcess': { process: TerminalProcessInspection }
   'terminal.isRunningAgent': { isRunningAgent: boolean }
   'terminal.list': RuntimeTerminalListResult | RuntimeTerminalListResultWithoutPreview
+  'terminal.listProjectScripts': { scripts: ProjectScriptCandidate[] }
   'terminal.read': { terminal: RuntimeTerminalRead }
   'terminal.readKittyFile': TerminalKittyFileResult
   'terminal.recoverPane': { terminal: RuntimeTerminalResolvePane }

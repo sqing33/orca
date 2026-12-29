@@ -12,6 +12,9 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import type { HostDirectoryEntry } from '../../../../../../shared/remote-runtime/relay/self-hosted-directory-contract'
+import { useBoundedHostRows } from '@/components/host-picker/use-bounded-host-rows'
+import { HostListSearchField } from '@/components/host-picker/HostListSearchField'
+import { HostListOverflowNote } from '@/components/host-picker/HostListOverflowNote'
 
 type SelfHostedRelayHostsPanelProps = {
   hosts: HostDirectoryEntry[]
@@ -43,6 +46,8 @@ export function SelfHostedRelayHostsPanel({
   onSubmitEnroll
 }: SelfHostedRelayHostsPanelProps): React.JSX.Element {
   const t = useTranslate()
+  const hostRows = hosts.map((host) => ({ host, id: host.relayHostId, label: host.displayName }))
+  const hostList = useBoundedHostRows(hostRows)
   return (
     <>
       <div className="space-y-2 rounded-lg border border-border bg-card p-4">
@@ -54,7 +59,7 @@ export function SelfHostedRelayHostsPanel({
             <p className="text-xs text-muted-foreground">
               {t(
                 'selfHostedRelay.hostsDescription',
-                'Enter a host password or generated key to connect.'
+                'Enter a connection password or generated key to connect.'
               )}
             </p>
           </div>
@@ -75,48 +80,54 @@ export function SelfHostedRelayHostsPanel({
             {t('selfHostedRelay.noHosts', 'No hosts are registered on this relay yet.')}
           </p>
         ) : (
-          <ul className="space-y-2">
-            {hosts.map((host) => (
-              <li
-                key={host.relayHostId}
-                className="flex items-center gap-2 rounded-md border border-border px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-sm font-medium">{host.displayName}</span>
-                    <Badge variant={host.online ? 'success' : 'compactMuted'}>
-                      {host.online
-                        ? t('selfHostedRelay.online', 'Online')
-                        : t('selfHostedRelay.offline', 'Offline')}
-                    </Badge>
-                  </div>
-                  <div className="truncate font-mono text-xs text-muted-foreground">
-                    {host.relayHostId}
-                    {host.platform ? ` · ${host.platform}` : ''}
-                  </div>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  disabled={!host.online || !host.enrollEnabled}
-                  title={
-                    !host.online
-                      ? t('selfHostedRelay.hostOfflineHint', 'Host is offline')
-                      : !host.enrollEnabled
-                        ? t(
-                            'selfHostedRelay.hostEnrollmentDisabledHint',
-                            'Connection password is off on this host'
-                          )
-                        : undefined
-                  }
-                  onClick={() => onConnectClick(host)}
+          <>
+            {hostList.searchable ? (
+              <HostListSearchField value={hostList.query} onChange={hostList.setQuery} />
+            ) : null}
+            <ul className="space-y-2">
+              {hostList.shown.map(({ host }) => (
+                <li
+                  key={host.relayHostId}
+                  className="flex items-center gap-2 rounded-md border border-border px-3 py-2"
                 >
-                  {t('selfHostedRelay.connect', 'Connect')}
-                </Button>
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-sm font-medium">{host.displayName}</span>
+                      <Badge variant={host.online ? 'success' : 'compactMuted'}>
+                        {host.online
+                          ? t('selfHostedRelay.online', 'Online')
+                          : t('selfHostedRelay.offline', 'Offline')}
+                      </Badge>
+                    </div>
+                    <div className="truncate font-mono text-xs text-muted-foreground">
+                      {host.relayHostId}
+                      {host.platform ? ` · ${host.platform}` : ''}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    disabled={!host.online || !host.enrollEnabled}
+                    title={
+                      !host.online
+                        ? t('selfHostedRelay.hostOfflineHint', 'Host is offline')
+                        : !host.enrollEnabled
+                          ? t(
+                              'selfHostedRelay.hostEnrollmentDisabledHint',
+                              'Connection password is off on this host'
+                            )
+                          : undefined
+                    }
+                    onClick={() => onConnectClick(host)}
+                  >
+                    {t('selfHostedRelay.connect', 'Connect')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <HostListOverflowNote hiddenCount={hostList.hiddenCount} />
+          </>
         )}
       </div>
 

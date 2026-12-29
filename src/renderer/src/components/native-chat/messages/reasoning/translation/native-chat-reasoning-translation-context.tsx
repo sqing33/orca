@@ -8,6 +8,7 @@ import {
   type ReactNode
 } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { RuntimeClientTarget } from '../../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { resolveHostOwnedSetting } from '../../../../../../../shared/settings/host-owned-settings'
 import type {
@@ -74,11 +75,11 @@ export function NativeChatReasoningTranslationProvider({
     void (async () => {
       try {
         const [settingsReply, provider] = await Promise.all([
-          callRuntimeRpc<{ settings?: unknown }>(target, 'settings.get', undefined, {
+          callRuntimeRpc<RpcResultByMethod['settings.get']>(target, 'settings.get', undefined, {
             timeoutMs: SETTINGS_TIMEOUT_MS,
             signal: abort.signal
           }),
-          callRuntimeRpc<ReasoningTranslationProviderStatus>(
+          callRuntimeRpc<RpcResultByMethod['reasoningTranslation.provider.status']>(
             target,
             'reasoningTranslation.provider.status',
             undefined,

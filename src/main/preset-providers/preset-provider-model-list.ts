@@ -1,6 +1,7 @@
 // Fetches the model list a preset provider's upstream offers. Never returns or logs the key.
 
 import { z } from 'zod'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import type { PresetProviderModel } from '../../shared/preset-providers/preset-provider-types'
 import { getMainHttpClient } from '../network/http-client'
 import { readPresetProviderById } from './preset-provider-store'
@@ -10,26 +11,32 @@ const MAX_MODEL_PAGES = 10
 const MAX_MODELS = 2000
 const ANTHROPIC_VERSION = '2023-06-01'
 
-const ModelEntrySchema = z.looseObject({
-  id: z.unknown().optional(),
-  name: z.unknown().optional(),
-  display_name: z.unknown().optional(),
-  context_window: z.unknown().optional(),
-  context_length: z.unknown().optional(),
-  max_output_tokens: z.unknown().optional(),
-  max_tokens: z.unknown().optional()
-})
+const ModelEntrySchema = lazyZodSchema(() =>
+  z.looseObject({
+    id: z.unknown().optional(),
+    name: z.unknown().optional(),
+    display_name: z.unknown().optional(),
+    context_window: z.unknown().optional(),
+    context_length: z.unknown().optional(),
+    max_output_tokens: z.unknown().optional(),
+    max_tokens: z.unknown().optional()
+  })
+)
 
-const ModelListSchema = z.looseObject({
-  data: z.array(ModelEntrySchema).optional(),
-  models: z.array(ModelEntrySchema).optional(),
-  has_more: z.unknown().optional(),
-  last_id: z.unknown().optional()
-})
+const ModelListSchema = lazyZodSchema(() =>
+  z.looseObject({
+    data: z.array(ModelEntrySchema).optional(),
+    models: z.array(ModelEntrySchema).optional(),
+    has_more: z.unknown().optional(),
+    last_id: z.unknown().optional()
+  })
+)
 
-const ApiErrorBodySchema = z.looseObject({
-  error: z.union([z.string(), z.looseObject({ message: z.unknown().optional() })]).optional()
-})
+const ApiErrorBodySchema = lazyZodSchema(() =>
+  z.looseObject({
+    error: z.union([z.string(), z.looseObject({ message: z.unknown().optional() })]).optional()
+  })
+)
 
 type ModelEntry = z.infer<typeof ModelEntrySchema>
 type ModelList = z.infer<typeof ModelListSchema>

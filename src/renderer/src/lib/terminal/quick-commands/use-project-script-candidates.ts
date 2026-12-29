@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ProjectScriptCandidate } from '../../../../../shared/terminal/quick-commands/project-script-candidates'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { toRuntimeWorktreeSelector } from '@/runtime/rpc/targets/runtime-worktree-selector'
 import type { HostedTerminalQuickCommand } from './use-terminal-quick-command-hosts'
-
-type ProjectScriptsReply = { scripts: ProjectScriptCandidate[] }
 
 function defaultState(worktreeId: string): {
   worktreeId: string
@@ -32,7 +31,7 @@ export function useProjectScriptCandidates(
     }
     const current = ++requestId.current
     try {
-      const reply = await callRuntimeRpc<ProjectScriptsReply>(
+      const reply = await callRuntimeRpc<RpcResultByMethod['terminal.listProjectScripts']>(
         runtimeEnvironmentId
           ? { kind: 'environment', environmentId: runtimeEnvironmentId }
           : { kind: 'local' },

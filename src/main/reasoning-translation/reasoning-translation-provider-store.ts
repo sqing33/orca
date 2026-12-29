@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { createEncryptedApiKeyFileStore } from '../credentials/encrypted-api-key-file-store'
 import {
   isSameOpenAiCompatibleChatEndpoint,
@@ -19,11 +20,13 @@ export type ReasoningTranslationProvider = {
   apiKey: string
 }
 
-const providerSchema = z.object({
-  baseUrl: z.string().catch(''),
-  model: z.string().catch(''),
-  apiKey: z.string().catch('')
-})
+const providerSchema = lazyZodSchema(() =>
+  z.object({
+    baseUrl: z.string().catch(''),
+    model: z.string().catch(''),
+    apiKey: z.string().catch('')
+  })
+)
 
 export const clearReasoningTranslationProvider = store.clear
 export const reasoningTranslationProviderEnvelopeFile = store.envelopeFile

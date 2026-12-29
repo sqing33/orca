@@ -490,5 +490,61 @@
     "dynamic": false,
     "count": 1,
     "reason": "Shape of a deep link, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/agents/preset-providers/PresetProviderFormDialog.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "https://api.example.com/v1",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Example base URL, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/agents/preset-providers/PresetProviderFormDialog.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "sk-…",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Shape of an API key, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/agents/preset-providers/PresetProviderFormDialog.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "ANTHROPIC_AUTH_TOKEN",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Environment variable name, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/agents/preset-providers/PresetProviderFormDialog.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "OPENAI_API_KEY",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Environment variable name, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/agents/preset-providers/PresetProviderFormDialog.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "X-Custom-Header: value",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Example HTTP header syntax, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/chat/ReasoningTranslationProviderSetting.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "http://127.0.0.1:11434/v1",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Example local endpoint URL, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/chat/ReasoningTranslationProviderSetting.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "qwen2.5:7b",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Example model name, not prose."
   }
 ]

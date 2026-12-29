@@ -2854,6 +2854,18 @@
         "summaryRemoved_other": "{{count}} removed"
       },
       "notes": {
+        "add": "Add",
+        "addNote": "Add note",
+        "clear": "Clear",
+        "closeAdds": "Added to your message when you close",
+        "closeEditor": "Close editor",
+        "copyToRecover": "Copy notes, paste them somewhere safe, then Discard to close.",
+        "draftOnly": "Notes go to your draft. Nothing is sent.",
+        "emptyBox": "Drag to box an area",
+        "emptyPin": "Click to pin a spot",
+        "notAdded": "Note {{number}} isn’t added yet.",
+        "notSaved": "Your change to note {{number}} isn’t saved.",
+        "remove": "Remove",
         "removed_one": "{{count}} removed",
         "removed_other": "{{count}} removed",
         "showNotes_one": "Show notes ({{count}})",
@@ -3753,6 +3765,15 @@
   },
   "settings": {
     "agents": {
+      "claudeSubagentModel": {
+        "effort": {
+          "high": "High",
+          "low": "Low",
+          "max": "Max",
+          "medium": "Medium",
+          "xhigh": "Extra high"
+        }
+      },
       "defaultSurfaceKeptChat_one": "{{agents}} stays as a chat, as you set.",
       "defaultSurfaceKeptChat_other": "{{agents}} stay as chats, as you set.",
       "defaultSurfaceKeptTerminal_one": "{{agents}} stays in the terminal, as you set.",
@@ -3762,7 +3783,14 @@
       "permissionOverridesFollow_one": "{{count}} agent now follows {{mode}}",
       "permissionOverridesFollow_other": "{{count}} agents now follow {{mode}}",
       "permissionOverridesKept_one": "{{count}} agent still uses their own permission setting:",
-      "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:"
+      "permissionOverridesKept_other": "{{count}} agents still use their own permission setting:",
+      "presetProviders": {
+        "agentClaude": "Claude Code",
+        "agentMcp": "MiniMax Code",
+        "protocolAnthropic": "Anthropic Messages",
+        "protocolOpenaiChat": "OpenAI Chat Completions",
+        "protocolOpenaiResponses": "OpenAI Responses"
+      }
     },
     "bots": {
       "connectorRequests": "{{count}} requests",
@@ -4119,6 +4147,7 @@
       }
     },
     "hiddenProjects": {
+      "sectionTitle": "Hidden projects ({{count}})",
       "sectionTitle_one": "Hiding {{count}} project",
       "sectionTitle_other": "Hiding {{count}} projects"
     },
